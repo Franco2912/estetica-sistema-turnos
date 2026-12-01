@@ -38,6 +38,7 @@ export const ClientAuthModal = ({
   const [step, setStep] = useState<AuthStep>("email");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,6 +49,7 @@ export const ClientAuthModal = ({
       setStep(initialMode);
       setEmail("");
       setName("");
+      setPhone("");
       setPassword("");
       setConfirmPassword("");
       setError(null);
@@ -70,6 +72,7 @@ export const ClientAuthModal = ({
     onSuccess({ id: String(respuesta.usuario.id), name: nombre,
       initials: initials(nombre), email: respuesta.usuario.email });
     setStep("email");
+    setPhone("");
     setPassword("");
     setConfirmPassword("");
   };
@@ -126,6 +129,11 @@ export const ClientAuthModal = ({
       setError("El nombre debe tener al menos 3 caracteres.");
       return;
     }
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (!/^\+[0-9\s().-]+$/.test(phone.trim()) || phoneDigits.length < 8 || phoneDigits.length > 15) {
+      setError("Ingresá el teléfono con prefijo internacional, por ejemplo +54 11 2866 1809.");
+      return;
+    }
     if (password.length < 6) {
       setError("La contraseña debe tener al menos 6 caracteres.");
       return;
@@ -138,7 +146,12 @@ export const ClientAuthModal = ({
     try {
       await apiRequest(`${base}/registro`, {
         method: "POST",
-        body: JSON.stringify({ nombre: name.trim(), email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify({
+          nombre: name.trim(),
+          email: email.trim().toLowerCase(),
+          telefono: phone.trim(),
+          password,
+        }),
       });
       const respuesta = await apiRequest<LoginResult>(`${base}/login`, {
         method: "POST", body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
@@ -257,6 +270,18 @@ export const ClientAuthModal = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoFocus
+              required
+            />
+            <input
+              type="tel"
+              placeholder="Teléfono, ej: +54 11 2866 1809"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (error) setError(null);
+              }}
+              autoComplete="tel"
+              maxLength={50}
               required
             />
             <input

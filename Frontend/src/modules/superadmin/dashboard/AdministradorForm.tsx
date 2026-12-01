@@ -138,7 +138,11 @@ export const AdministradorForm = ({
                 telefono: e.target.value,
               }))
             }
-            placeholder="Ej: 1123456789"
+            placeholder="Ej: +54 11 2866 1809"
+            autoComplete="tel"
+            pattern="\+[0-9\s().-]+"
+            title="Incluí el prefijo internacional, por ejemplo +54 11 2866 1809."
+            maxLength={50}
           />
         </div>
 

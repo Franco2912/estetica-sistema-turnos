@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Brand } from "../../../components/Brand";
+import { ThemeToggle } from "../../../components/Theme";
 import { SignUpForm } from "./components/SignUpForm";
 import { LoginForm } from "./components/LoginForm";
 import { authService } from "../../../services/auth.service";
@@ -99,9 +100,10 @@ export const OwnerAuthPage = ({ enter }: OwnerAuthPageProps) => {
       </section>
 
       <section className="login-form-wrap">
-        <span className="mobile-brand">
-          <Brand />
-        </span>
+        <header className="login-header">
+          <span className="mobile-brand"><Brand /></span>
+          <ThemeToggle />
+        </header>
 
         {isSignUp ? (
           <SignUpForm onSubmit={() => enter("client")} />

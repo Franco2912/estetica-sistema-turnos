@@ -45,12 +45,16 @@ export async function apiRequest<T>(
         mensaje?: string;
         message?: string;
         error?: string;
+        errors?: string[];
+        detalle?: string;
       };
 
       message =
         errorData.mensaje ||
         errorData.message ||
         errorData.error ||
+        errorData.errors?.join(". ") ||
+        errorData.detalle ||
         message;
     }
 

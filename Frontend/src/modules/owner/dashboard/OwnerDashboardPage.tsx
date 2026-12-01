@@ -1,6 +1,7 @@
 // src/modules/owner/OwnerDashboardPage.tsx
 import { useEffect, useState, useRef, FormEvent } from "react";
 import { Brand } from "../../../components/Brand";
+import { ThemeToggle } from "../../../components/Theme";
 import { Icon, IconName } from "../../../components/Icon";
 
 import { authService } from "../../../services/auth.service";
@@ -799,12 +800,15 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
             <h1>{active}</h1>
             <p style={{ textTransform: "capitalize" }}>{formatDisplayDate(todayISO)}</p>
           </span>
-          <div className="admin-profile">
-            <span>
-              <strong>{profileInfo.name}</strong>
-              <small>{profileInfo.role}</small>
-            </span>
-            <span className="avatar avatar-small">{getInitials(profileInfo.name)}</span>
+          <div className="admin-header-actions">
+            <ThemeToggle />
+            <div className="admin-profile">
+              <span>
+                <strong>{profileInfo.name}</strong>
+                <small>{profileInfo.role}</small>
+              </span>
+              <span className="avatar avatar-small">{getInitials(profileInfo.name)}</span>
+            </div>
           </div>
         </header>
 

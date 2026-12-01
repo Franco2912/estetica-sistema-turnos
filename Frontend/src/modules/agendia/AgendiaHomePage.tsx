@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Brand } from "../../components/Brand";
+import { ThemeToggle } from "../../components/Theme";
 import { centrosService, type CentroPublico, } from "../../services/centros.service";
 
 
@@ -83,6 +84,7 @@ export const AgendiaHomePage = () => {
                 <span style={{ color: "var(--muted)", fontSize: 13 }}>
                     Plataforma de gestión de turnos
                 </span>
+                <ThemeToggle />
             </header>
 
             <section

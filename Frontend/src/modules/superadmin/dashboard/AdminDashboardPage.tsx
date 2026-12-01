@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { authService } from "../../../services/auth.service";
+import { ThemeToggle } from "../../../components/Theme";
 import {
   superadminService,
   type Centro,
@@ -296,6 +297,7 @@ export const AdminDashboardPage = () => {
       </aside>
 
       <main className="superadmin-dashboard-content">
+        <header className="superadmin-theme-header"><ThemeToggle /></header>
         {seccion === "inicio" && (
           <>
             <h1>Resumen general</h1>

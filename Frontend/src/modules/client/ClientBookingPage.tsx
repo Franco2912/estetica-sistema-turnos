@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Brand } from "../../components/Brand";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
+import { ThemeToggle } from "../../components/Theme";
+import { ServiceImage } from "../../components/ServiceImage";
 import { TenantBrand } from "@/components/TenantBrand";
 import { apiRequest } from "@/services/api";
 import { ClientAuthModal, type AuthModalIntent } from "./components/ClientAuthModal";
@@ -245,6 +247,7 @@ export const ClientBookingPage = () => {
     <header className="topbar">
       <TenantBrand name={centro.nombre} />
       <div className="topbar-account">
+        <ThemeToggle />
         {clientUser ? <div className="user-menu-wrapper">
           <button type="button" className="user-menu" onClick={() => setMenuOpen(!menuOpen)}>
             <span className="user-copy"><strong>Hola, {clientUser.name}</strong><small>Mi cuenta</small></span>
@@ -269,7 +272,7 @@ export const ClientBookingPage = () => {
           <div className="booking-block"><div className="step-title"><span className="step-number">1</span><span><h3>Elegí un servicio</h3><p>¿Qué te gustaría hacerte?</p></span></div>
             <div className="service-grid">{servicios.map(s => <button type="button" key={s.id} className={`service-card ${servicioId === s.id ? "selected" : ""}`} onClick={() => { setServicioId(s.id); setConfirmado(false); setError(""); }}>
               {servicioId === s.id && <span className="selected-check"><Icon name="check" size={13}/></span>}
-              <span className="service-icon"><Icon name={"services" as IconName}/></span><span className="service-info"><strong>{s.nombre}</strong><small>{s.descripcion || "Servicio del centro"}</small></span><span className="service-meta"><strong>{precioArgentina(s.precio)}</strong><small><Icon name="clock" size={13}/> {s.duracion_minutos} min</small></span>
+              <ServiceImage name={s.nombre}/><span className="service-info"><strong>{s.nombre}</strong><small>{s.descripcion || "Servicio del centro"}</small></span><span className="service-meta"><strong>{precioArgentina(s.precio)}</strong><small><Icon name="clock" size={13}/> {s.duracion_minutos} min</small></span>
             </button>)}</div>{servicios.length === 0 && <p>Este centro todavía no tiene servicios disponibles.</p>}
           </div>
           {servicioId !== null && <div className="booking-block"><div className="step-title"><span className="step-number">2</span><span><h3>Elegí un profesional</h3><p>Profesionales disponibles para este servicio.</p></span></div>
@@ -284,7 +287,7 @@ export const ClientBookingPage = () => {
           </div>}
         </div>
         <aside className="summary-card"><span className="summary-label">RESUMEN DE TU TURNO</span>
-          <div className="summary-service"><span className="service-icon large"><Icon name="services" size={24}/></span><span><strong>{servicio?.nombre || "Elegí un servicio"}</strong><small>{servicio?.descripcion || ""}</small></span></div>
+          <div className="summary-service"><ServiceImage name={servicio?.nombre}/><span><strong>{servicio?.nombre || "Elegí un servicio"}</strong><small>{servicio?.descripcion || ""}</small></span></div>
           <div className="summary-line"><span><Icon name="user"/> Profesional</span><strong>{profesional ? `${profesional.nombre} ${profesional.apellido}` : "Sin seleccionar"}</strong></div>
           <div className="summary-line"><span><Icon name="calendar"/> Fecha</span><strong>{horario ? fechaVisible(fecha) : "Sin seleccionar"}</strong></div>
           <div className="summary-line"><span><Icon name="clock"/> Horario (Argentina)</span><strong>{horario ? `${horaArgentina(horario)} hs` : "Sin seleccionar"}</strong></div>

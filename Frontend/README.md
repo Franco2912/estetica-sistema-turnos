@@ -4,6 +4,9 @@ Aplicación web de Agendia para clientes, administradores de centros y superadmi
 
 ## Funcionalidades
 
+- Tema claro y oscuro desde el encabezado, con preferencia guardada en el navegador.
+- Logos adaptados al tema e íconos para los servicios compatibles; los demás usan un ícono genérico.
+
 ### Clientes
 
 - Buscar centros por nombre y acceder a su página pública mediante un slug.
@@ -54,16 +57,56 @@ El frontend no procesa pagos en línea. El funcionamiento de las operaciones req
 
 ## Instalación y ejecución local
 
-Desde esta carpeta:
+1. Verificá que Node.js 22 o superior esté instalado:
+
+   ```sh
+   node --version
+   ```
+
+2. Desde la raíz de este frontend, instalá las dependencias:
+
+   ```sh
+   pnpm install
+   ```
+
+3. Levantá primero el backend. Si se ejecuta en la configuración predeterminada, la API debe estar disponible en `http://localhost:4000`. También deben estar disponibles sus servicios necesarios, como PostgreSQL.
+
+4. Creá un archivo `.env.local` en la raíz del frontend si la API no está en la dirección predeterminada:
+
+   ```env
+   VITE_API_URL=http://localhost:4000/api
+   ```
+
+   Para un backend publicado, reemplazá el valor por su URL completa:
+
+   ```env
+   VITE_API_URL=https://api.tudominio.com/api
+   ```
+
+   Alternativamente, durante el desarrollo se puede conservar `/api` y modificar únicamente el destino del proxy:
+
+   ```env
+   VITE_PROXY_TARGET=http://localhost:4000
+   ```
+
+   No incluyas credenciales ni secretos en variables `VITE_*`, porque quedan expuestas al navegador.
+
+5. Iniciá el frontend:
+
+   ```sh
+   pnpm dev
+   ```
+
+6. Abrí la dirección indicada por Vite en la terminal, normalmente `http://localhost:5173`.
+
+Si el frontend carga pero las solicitudes muestran errores de red, verificá que el backend esté iniciado y que `VITE_API_URL` o `VITE_PROXY_TARGET` apunten al origen correcto. En desarrollo, Vite reenvía `/api`, `/uploads` y `/webhooks/telegram` al backend.
+
+Para compilar la versión de producción:
 
 ```sh
-pnpm install
-pnpm dev
+pnpm build
+pnpm preview
 ```
-
-El servidor de desarrollo muestra en la terminal la dirección local para abrir la aplicación. Iniciá también el backend y sus dependencias siguiendo la [guía del backend](../Backend/docs/README.md). El proxy de desarrollo apunta por defecto a `http://localhost:4000`; se puede cambiar mediante `VITE_PROXY_TARGET`.
-
-Si la API está publicada en otro origen, configurá `VITE_API_URL` con la URL base correspondiente. No incluyas credenciales ni secretos en variables `VITE_*`, porque las variables de Vite pueden quedar expuestas en el navegador.
 
 ## Ejecución integrada con Docker Compose
 
@@ -101,4 +144,6 @@ src/
 ├── components/        # Componentes compartidos
 ├── App.tsx            # Enrutamiento principal
 └── index.css          # Estilos globales
+public/logos/          # Logos transparentes para cada tema
+public/service-icons/  # Íconos de servicios para cada tema
 ```

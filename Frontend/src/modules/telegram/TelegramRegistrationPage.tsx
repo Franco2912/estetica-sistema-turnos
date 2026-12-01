@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiRequest } from "@/services/api";
+import { ThemeToggle } from "@/components/Theme";
 import "./TelegramRegistrationPage.css";
 
 export const TelegramRegistrationPage = () => {
@@ -62,7 +63,7 @@ export const TelegramRegistrationPage = () => {
   return (
     <main className="telegram-registration-page">
       <section className="telegram-registration-card" aria-labelledby="telegram-registration-title">
-        <p className="telegram-registration-brand">Agendia</p>
+        <header className="telegram-registration-header"><p className="telegram-registration-brand">Agendia</p><ThemeToggle /></header>
         {completed ? (
           <div className="telegram-registration-message">
             <h1 id="telegram-registration-title">¡Registro completo!</h1>

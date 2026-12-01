@@ -3,22 +3,52 @@
 
 /* Paleta y tokens globales */
 :root {
-  --ink: #302b2a;
-  --muted: #817874;
-  --paper: #fbf9f6;
-  --white: #ffffff;
-  --cream: #f3ede6;
-  --line: #e8e1da;
-  --coral: #c86e5a;
-  --coral-dark: #a85242;
-  --coral-soft: #f9ece8;
-  --green: #568777;
-  --green-soft: #eaf3ef;
-  --ochre: #b88747;
-  --ochre-soft: #f7efe1;
-  --mauve: #8b7087;
-  --mauve-soft: #f1ebf1;
-  --shadow: 0 18px 50px rgba(72, 57, 50, 0.1);
+  --ink: #171725;
+  --muted: #686174;
+  --paper: #f8f7f5;
+  --white: #fff;
+  --cream: #f0ebf7;
+  --line: #e4dfea;
+  --coral: #6548a5;
+  --coral-dark: #513884;
+  --coral-soft: #f0eafa;
+  --accent-contrast: #fff;
+  --accent-fill: linear-gradient(110deg, #6548a5, #94568e);
+  --accent-hover: linear-gradient(110deg, #513884, #7d4477);
+  --green: #3f7777;
+  --green-soft: #e4f2f1;
+  --ochre: #975575;
+  --ochre-soft: #f9eaf1;
+  --mauve: #76569d;
+  --mauve-soft: #f0eafa;
+  --selected-surface: #faf8fe;
+  --hero-overlay: rgba(240, 235, 247, .5);
+  --shadow: 0 18px 50px rgba(63, 48, 85, .1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f6f3fa;
+  --muted: #c4bdcf;
+  --paper: #191a28;
+  --white: #11131e;
+  --cream: #292439;
+  --line: #393449;
+  --coral: #c7b0f3;
+  --coral-dark: #e2cffb;
+  --coral-soft: #30283f;
+  --accent-contrast: #171322;
+  --accent-fill: linear-gradient(110deg, #bba2ed, #eab3cb);
+  --accent-hover: linear-gradient(110deg, #d0bcf7, #f3c7d9);
+  --green: #9accca;
+  --green-soft: #25383c;
+  --ochre: #ebb3cd;
+  --ochre-soft: #3c2b38;
+  --mauve: #cdb3ee;
+  --mauve-soft: #30283f;
+  --selected-surface: #282136;
+  --hero-overlay: rgba(41, 36, 57, .6);
+  --shadow: 0 18px 50px rgba(0, 0, 0, .3);
 }
 
 /* Base y normalización */
@@ -2722,4 +2752,73 @@ main:has(#buscar-centro)>section>div button[type="button"]>span:last-child {
   main:has(#buscar-centro) * {
     transition-duration: .01ms !important;
   }
+}
+
+.brand-logo { display: block; width: 170px; height: auto; }
+.brand-logo-dark { display: none; }
+:root[data-theme="dark"] .brand-logo-light { display: none; }
+:root[data-theme="dark"] .brand-logo-dark { display: block; }
+.login-brand .brand-logo-light, :root[data-theme="dark"] .login-brand .brand-logo-light { display: none; }
+.login-brand .brand-logo-dark { display: block; }
+.login-visual { color: #fff; }
+
+.theme-toggle { width: 40px; height: 40px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
+.theme-toggle:hover { color: var(--coral); }
+.theme-toggle:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+.login-header, .admin-header-actions, .telegram-registration-header { display: flex; align-items: center; gap: 12px; }
+.login-header { width: 100%; justify-content: flex-end; }
+.telegram-registration-header { justify-content: space-between; margin-bottom: 28px; }
+.telegram-registration-header .telegram-registration-brand { margin: 0; }
+.superadmin-theme-header { display: flex; justify-content: flex-end; }
+.topbar-account { display: flex; align-items: center; gap: 12px; }
+
+.service-icon.service-icon-image { width: 52px; height: 52px; flex: 0 0 auto; display: block; border-radius: 8px; overflow: hidden; }
+.service-icon-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.service-icon-image .service-image-dark { display: none; }
+:root[data-theme="dark"] .service-icon-image .service-image-light { display: none; }
+:root[data-theme="dark"] .service-icon-image .service-image-dark { display: block; }
+
+.primary-button { background: var(--accent-fill); color: var(--accent-contrast); }
+.primary-button:hover { background: var(--accent-hover); }
+.step-number, .selected-check, .date-card.selected, .date-card.selected small, .date-card.selected span, .center-logo, .side-nav b { color: var(--accent-contrast); }
+.service-card.selected { background: var(--selected-surface); }
+
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .topbar-login-btn,
+:root[data-theme="dark"] .user-dropdown,
+:root[data-theme="dark"] .hero-card,
+:root[data-theme="dark"] .modal-card { background: var(--white); }
+:root[data-theme="dark"] .topbar-login-btn:hover,
+:root[data-theme="dark"] .dropdown-item:hover,
+:root[data-theme="dark"] .tenant-mark,
+:root[data-theme="dark"] .modal-email-pill,
+:root[data-theme="dark"] .modal-notice { background: var(--coral-soft); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .modal-form input { background: var(--paper); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .admin-app { background: var(--paper); }
+:root[data-theme="dark"] .admin-form textarea,
+:root[data-theme="dark"] .timeline-hour { background: var(--paper); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .superadmin-login-page { background: var(--paper); }
+:root[data-theme="dark"] .hero-image::after { background: linear-gradient(90deg, var(--hero-overlay), transparent 40%); }
+:root[data-theme="dark"] .hero.hero--full-banner::before { background: linear-gradient(90deg, rgba(41,36,57,.97), rgba(41,36,57,.7) 55%, rgba(41,36,57,.1)); }
+:root[data-theme="dark"] main:has(#buscar-centro) { background: linear-gradient(145deg, #191a28, #292439) !important; }
+:root[data-theme="dark"] main:has(#buscar-centro) > .topbar { background: var(--white); border-color: var(--line); }
+:root[data-theme="dark"] main:has(#buscar-centro) > section > div { background: var(--white) !important; border-color: var(--line) !important; }
+:root[data-theme="dark"] main:has(#buscar-centro) #buscar-centro,
+:root[data-theme="dark"] main:has(#buscar-centro) > section > div button[type="button"] { background: var(--paper) !important; color: var(--ink); border-color: var(--line) !important; }
+:root[data-theme="dark"] .superadmin-dashboard-button.active,
+:root[data-theme="dark"] .superadmin-create-button,
+:root[data-theme="dark"] .superadmin-dashboard-content form button[type="submit"],
+:root[data-theme="dark"] .telegram-registration-form button { color: var(--accent-contrast); }
+
+@media (max-width: 720px) {
+  .brand-logo { width: 145px; }
+  .login-header { justify-content: space-between; }
+  .admin-header-actions { gap: 8px; }
+}
+
+@media (max-width: 440px) {
+  .brand-logo { width: 125px; }
+  main:has(#buscar-centro) > .topbar > span { display: none; }
+  .topbar-account { gap: 4px; }
+  .topbar-login-btn { padding: 9px; }
 }

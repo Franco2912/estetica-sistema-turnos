@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Brand } from "../../../components/Brand";
+import { ThemeToggle } from "../../../components/Theme";
 import { Icon } from "../../../components/Icon";
 import { authService } from "../../../services/auth.service";
 
@@ -81,6 +82,7 @@ export const SuperadminLoginPage = () => {
             <Icon name="grid" size={16} />
             Acceso restringido
           </span>
+          <ThemeToggle />
         </header>
 
         <div className="superadmin-login-heading">
