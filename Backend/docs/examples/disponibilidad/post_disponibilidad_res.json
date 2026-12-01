@@ -1,0 +1,14 @@
+{
+    "success": true,
+    "mensaje": "Disponibilidad creada exitosamente.",
+    "disponibilidad": {
+        "id": 4,
+        "centro_id": 1,
+        "profesional_id": 3,
+        "dia_semana": "LUNES",
+        "hora_inicio": "09:00:00",
+        "hora_fin": "17:00:00",
+        "updatedAt": "2026-10-20T18:00:00.000Z",
+        "createdAt": "2026-10-20T18:00:00.000Z"
+    }
+}

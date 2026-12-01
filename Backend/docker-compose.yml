@@ -1,0 +1,87 @@
+services:
+  # 1. Base de Datos PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: estetica_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: 12345
+      POSTGRES_DB: turnos_multinegocio
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d turnos_multinegocio"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - red-estetica
+
+  # 2. Nuestro Backend (Node.js)
+  backend:
+    build: .
+    container_name: estetica_backend
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=root
+      - DB_PASSWORD=12345
+      - DB_NAME=turnos_multinegocio
+      - DB_DIALECT=postgres
+      - JWT_SECRET=clave_secreta_proyecto_integrador
+      - OLLAMA_HOST=http://ollama:11434
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
+      - TELEGRAM_CENTRO_ID=${TELEGRAM_CENTRO_ID:-}
+      - TELEGRAM_REGISTRATION_URL=${TELEGRAM_REGISTRATION_URL:-}
+      - TELEGRAM_SESSION_TTL_HOURS=${TELEGRAM_SESSION_TTL_HOURS:-24}
+      - TELEGRAM_MAX_HISTORY_MESSAGES=${TELEGRAM_MAX_HISTORY_MESSAGES:-20}
+    volumes:
+      - .:/app
+      - /app/node_modules # Mantiene los node_modules aislados en el contenedor
+    depends_on:
+      ollama:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    networks:
+      - red-estetica
+
+  # 3. Ollama (Servidor de LLM)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama_local
+    restart: always
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - red-estetica
+      
+  # 3. El Frontend (preparado para cuando lo integres)
+  # frontend:
+  #   build: ./frontend
+  #   container_name: estetica_frontend
+  #   ports:
+  #     - "3000:80"
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - red-estetica
+
+volumes:
+  postgres_data:
+  ollama_data:
+
+networks:
+  red-estetica:
+    driver: bridge

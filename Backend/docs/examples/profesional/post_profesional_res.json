@@ -1,0 +1,14 @@
+{
+    "success": true,
+    "mensaje": "Profesional creado exitosamente.",
+    "profesional": {
+        "id": 3,
+        "centro_id": 1,
+        "nombre": "Carla",
+        "apellido": "Giménez",
+        "telefono": "+5491155443322",
+        "activo": true,
+        "updatedAt": "2026-10-20T18:00:00.000Z",
+        "createdAt": "2026-10-20T18:00:00.000Z"
+    }
+}

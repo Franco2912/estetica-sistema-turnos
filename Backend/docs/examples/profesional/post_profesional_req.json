@@ -1,0 +1,8 @@
+{
+    "nombre": "Carla",
+    "apellido": "Giménez",
+    "email": "carla.gimenez@example.com",
+    "telefono": "+5491155443322",
+    "especialidad": "Estética facial",
+    "servicios": [1, 3]
+}

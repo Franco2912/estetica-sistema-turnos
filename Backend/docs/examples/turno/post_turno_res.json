@@ -1,0 +1,16 @@
+{
+    "mensaje": "Turno creado con éxito.",
+    "turno": {
+        "id": 10,
+        "centro_id": 1,
+        "cliente_id": 2,
+        "servicio_id": 2,
+        "profesional_id": 3,
+        "fecha_hora_inicio": "2026-11-20T13:00:00.000Z",
+        "fecha_hora_fin": "2026-11-20T13:45:00.000Z",
+        "precio_historico": "15500.00",
+        "estado": "reservado",
+        "updatedAt": "2026-11-16T18:00:00.000Z",
+        "createdAt": "2026-11-16T18:00:00.000Z"
+    }
+}

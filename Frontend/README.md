@@ -1,0 +1,104 @@
+# Agendia — Frontend
+
+Aplicación web de Agendia para clientes, administradores de centros y superadministradores. Está desarrollada con React y TypeScript y consume la API REST del backend para consultar y actualizar información.
+
+## Funcionalidades
+
+### Clientes
+
+- Buscar centros por nombre y acceder a su página pública mediante un slug.
+- Consultar los datos del centro y su catálogo de servicios.
+- Elegir un servicio, un profesional habilitado y un horario disponible.
+- Registrarse o iniciar sesión en el centro y crear una reserva.
+- Consultar los turnos propios y ver su estado, fecha, profesional, duración y precio.
+
+### Administrador de centro
+
+- Consultar un resumen de la operación y la agenda del centro.
+- Crear y mantener servicios, incluidos precio, duración y estado activo.
+- Crear y mantener profesionales, asignarles servicios y configurar sus disponibilidades semanales.
+- Consultar y gestionar clientes y turnos del centro.
+- Configurar la presentación pública del centro, incluido su título, descripción e imagen de banner.
+
+La interfaz no permite editar directamente un turno desde la agenda administrativa; el panel indica como alternativa cancelar el turno existente y crear otro.
+
+### Superadministrador
+
+- Consultar indicadores de centros registrados, activos e inactivos.
+- Crear, editar, activar y desactivar centros.
+- Consultar administradores por centro y crear administradores.
+
+### Registro de Telegram
+
+- Incluye la página web de finalización de registro vinculada al flujo de Telegram.
+- El webhook, el chatbot y sus dependencias se implementan/configuran principalmente en el backend. Consultá la [documentación del backend](../Backend/docs/README.md); su disponibilidad depende de la configuración de los servicios externos.
+
+## Estado e integración
+
+Los flujos de reserva, autenticación, agenda y administración realizan solicitudes HTTP a la API. Por defecto, la aplicación usa `/api` como base de la API. En desarrollo, Vite reenvía `/api`, `/uploads` y `/webhooks/telegram` al backend, cuyo destino predeterminado es `http://localhost:4000`.
+
+El frontend no procesa pagos en línea. El funcionamiento de las operaciones requiere que el backend y PostgreSQL estén disponibles y configurados. Que el código contenga integración con la API no significa que exista un despliegue productivo ni que todos los flujos se hayan validado end-to-end.
+
+## Tecnologías
+
+- React 19 y TypeScript
+- React Router 7
+- Vite 8
+- Tailwind CSS 4 y CSS propio
+
+## Requisitos
+
+- Node.js 22 o superior
+- pnpm 10 o superior
+- Backend disponible en `http://localhost:4000` para probar los flujos integrados localmente
+
+## Instalación y ejecución local
+
+Desde esta carpeta:
+
+```sh
+pnpm install
+pnpm dev
+```
+
+El servidor de desarrollo muestra en la terminal la dirección local para abrir la aplicación. Iniciá también el backend y sus dependencias siguiendo la [guía del backend](../Backend/docs/README.md). El proxy de desarrollo apunta por defecto a `http://localhost:4000`; se puede cambiar mediante `VITE_PROXY_TARGET`.
+
+Si la API está publicada en otro origen, configurá `VITE_API_URL` con la URL base correspondiente. No incluyas credenciales ni secretos en variables `VITE_*`, porque las variables de Vite pueden quedar expuestas en el navegador.
+
+## Ejecución integrada con Docker Compose
+
+Desde la raíz del repositorio:
+
+```sh
+docker compose up --build
+```
+
+El servicio `frontend` queda disponible en `http://localhost:5173` y usa `/api` como base de la API. Compose configura el proxy hacia el contenedor `backend`; la API se publica en `http://localhost:4000`. El servicio de Telegram/ngrok es opcional y utiliza el perfil `tunnel`; requiere configuración externa.
+
+## Comandos disponibles
+
+| Comando | Descripción |
+| --- | --- |
+| `pnpm dev` | Inicia Vite en modo desarrollo. |
+| `pnpm build` | Genera la compilación de producción en `dist/`. |
+| `pnpm preview` | Sirve localmente la compilación de producción. |
+| `pnpm format` | Formatea el proyecto con oxfmt. |
+
+El `package.json` del frontend no define actualmente un comando de pruebas automatizadas propio. Las pruebas `npm test` documentadas en Backend corresponden a la API; no equivalen a pruebas end-to-end del frontend.
+
+## Estructura principal
+
+```text
+src/
+├── modules/
+│   ├── agendia/       # Búsqueda y página principal
+│   ├── client/        # Reserva y consulta de turnos
+│   ├── owner/         # Panel del administrador de centro
+│   ├── superadmin/    # Administración global
+│   └── telegram/      # Finalización del registro de Telegram
+├── routes/            # Rutas de la aplicación
+├── services/          # Cliente HTTP y servicios de API
+├── components/        # Componentes compartidos
+├── App.tsx            # Enrutamiento principal
+└── index.css          # Estilos globales
+```

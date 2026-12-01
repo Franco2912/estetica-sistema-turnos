@@ -1,0 +1,87 @@
+.telegram-registration-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--paper);
+}
+
+.telegram-registration-card {
+  width: min(100%, 440px);
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.telegram-registration-brand {
+  margin-bottom: 28px;
+  color: var(--coral-dark);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.telegram-registration-message h1 {
+  margin-bottom: 12px;
+  font-size: clamp(24px, 6vw, 32px);
+}
+
+.telegram-registration-message p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.telegram-registration-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.telegram-registration-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.telegram-registration-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.telegram-registration-form input:focus {
+  outline: 2px solid var(--coral);
+  outline-offset: 1px;
+}
+
+.telegram-registration-form button {
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--coral);
+  color: var(--white);
+  font-weight: 700;
+}
+
+.telegram-registration-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.telegram-registration-error {
+  color: #b42318;
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .telegram-registration-card {
+    padding: 28px 22px;
+  }
+}

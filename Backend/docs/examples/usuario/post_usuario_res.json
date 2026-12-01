@@ -1,0 +1,15 @@
+{
+    "success": true,
+    "mensaje": "Usuario registrado con éxito.",
+    "usuario": {
+        "id": 5,
+        "centro_id": 1,
+        "nombre": "Franco Administrador",
+        "email": "franco.admin@bellavista.com",
+        "telefono": "+5491198765432",
+        "rol": "ADMIN_CENTRO",
+        "activo": true,
+        "updatedAt": "2026-10-20T18:00:00.000Z",
+        "createdAt": "2026-10-20T18:00:00.000Z"
+    }
+}
