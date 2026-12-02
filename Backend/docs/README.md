@@ -198,6 +198,8 @@ docker-compose exec backend npm run seed
 
 Este script utiliza `findOrCreate` e inserta los datos iniciales de forma idempotente:
 - Dos centros de estética, cada uno con cinco servicios y dos profesionales asociados a esos servicios.
+- Cuatro disponibilidades: el primer profesional de cada centro atiende los lunes
+  de 09:00 a 17:00 y el segundo, los martes de 10:00 a 18:00.
 - Cinco usuarios cliente distribuidos entre los dos centros.
 - Un usuario **Admin de Centro** por centro y un **Superadmin**.
 
