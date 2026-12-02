@@ -106,7 +106,7 @@ El reporte del runner muestra la cantidad de pruebas ejecutadas, aprobadas y fal
 
 Los casos de los endpoints están separados en `auth.test.js`, `centro.test.js`, `disponibilidad.test.js`, `profesional.test.js`, `servicio.test.js`, `turno.test.js` y `usuario.test.js`. Cada caso incluye un identificador y un comentario con su objetivo. La suite combina pruebas HTTP de las rutas con persistencia y correo simulados, además de pruebas unitarias para el cálculo de horarios.
 
-La última ejecución completa obtuvo **94 casos ejecutados, 94 aprobados y 0 fallidos**. Estas pruebas verifican rutas y respuestas, pero no miden cobertura de líneas/ramas ni validan la persistencia contra PostgreSQL real.
+La última ejecución completa obtuvo **95 casos ejecutados, 95 aprobados y 0 fallidos**. Estas pruebas verifican rutas y respuestas, pero no miden cobertura de líneas/ramas ni validan la persistencia contra PostgreSQL real.
 
 ### Estrategia para ampliar la cobertura
 
