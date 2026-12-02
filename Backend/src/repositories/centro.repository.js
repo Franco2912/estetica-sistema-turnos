@@ -24,7 +24,10 @@ export default class CentroRepository {
                 'slug',
                 'titulo_pagina',
                 'descripcion_pagina',
-                'banner_url'
+                'banner_url',
+                'icono_url',
+                'banner_position_x',
+                'banner_position_y'
             ]
         });
 

@@ -57,6 +57,7 @@ test('CT-SERV-02 POST /api/servicios', async (t) => {
         body: JSON.stringify({
             nombre: 'Servicio nuevo',
             descripcion: 'Descripción',
+            icono: 'massage',
             precio: 12000,
             duracion_minutos: 60
         })
@@ -65,7 +66,28 @@ test('CT-SERV-02 POST /api/servicios', async (t) => {
 
     assert.equal(response.status, 201);
     assert.equal(body.servicio.centro_id, 7);
+    assert.equal(body.servicio.icono, 'massage');
     assert.equal(body.servicio.duracion_minutos, 60);
+});
+
+test('CT-SERV-08 POST /api/servicios rechaza iconos que no están preestablecidos', async (t) => {
+    mockCentroContexto(t);
+
+    const response = await fetch(`${baseUrl}/api/servicios`, {
+        method: 'POST',
+        headers: {
+            authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`,
+            'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+            nombre: 'Servicio nuevo',
+            precio: 12000,
+            duracion_minutos: 60,
+            icono: 'imagen-externa'
+        })
+    });
+
+    assert.equal(response.status, 400);
 });
 
 // CT-SERV-03: lista profesionales asociados a un servicio activo.

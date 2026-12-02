@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Brand } from "../../components/Brand";
 import { ThemeToggle } from "../../components/Theme";
+import { TelegramAssistantLink } from "../../components/TelegramAssistantLink";
 import { centrosService, type CentroPublico, } from "../../services/centros.service";
 
 
@@ -239,6 +240,7 @@ export const AgendiaHomePage = () => {
                     )}
                 </div>
             </section>
+            <TelegramAssistantLink />
         </main>
     );
 };

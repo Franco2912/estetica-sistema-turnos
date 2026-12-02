@@ -36,6 +36,22 @@ export const registroClienteSchema = registroSchema
     'any.required': 'El teléfono con código de país y código de área es obligatorio.'
   }));
 
+export const actualizarPerfilClienteSchema = Joi.object({
+  nombre: Joi.string().trim().min(3).max(100).required().messages({
+    'string.empty': 'El nombre no puede estar vacío.',
+    'string.min': 'El nombre debe tener al menos 3 caracteres.',
+    'string.max': 'El nombre no puede superar los 100 caracteres.',
+    'any.required': 'El nombre es obligatorio.'
+  }),
+  email: Joi.string().trim().lowercase().email().max(120).required().messages({
+    'string.email': 'Debe proporcionar un correo electrónico válido.',
+    'any.required': 'El correo electrónico es obligatorio.'
+  }),
+  telefono: telefonoInternacionalSchema.required().messages({
+    'any.required': 'El teléfono con código de país y código de área es obligatorio.'
+  })
+});
+
 // Schema para Login
 export const loginSchema = Joi.object({
   email: Joi.string().email().required().messages({

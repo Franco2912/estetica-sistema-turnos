@@ -2,8 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-const carpetaBanners = path.resolve('uploads', 'banners');
-
 const formatos = {
     'image/jpeg': {
         extension: '.jpg',
@@ -21,7 +19,7 @@ const formatos = {
     }
 };
 
-export const guardarBanner = async (archivo) => {
+const guardarImagen = async (archivo, carpeta) => {
     if (!archivo?.buffer) {
         throw new Error('No se recibió ningún archivo.');
     }
@@ -52,12 +50,16 @@ export const guardarBanner = async (archivo) => {
         throw new Error('El archivo no corresponde a una imagen válida.');
     }
 
-    await mkdir(carpetaBanners, { recursive: true });
+    const carpetaDestino = path.resolve('uploads', carpeta);
+    await mkdir(carpetaDestino, { recursive: true });
 
     const nombreArchivo = `${randomUUID()}${formato.extension}`;
-    const rutaArchivo = path.join(carpetaBanners, nombreArchivo);
+    const rutaArchivo = path.join(carpetaDestino, nombreArchivo);
 
     await writeFile(rutaArchivo, buffer, { flag: 'wx' });
 
-    return `/uploads/banners/${nombreArchivo}`;
+    return `/uploads/${carpeta}/${nombreArchivo}`;
 };
+
+export const guardarBanner = (archivo) => guardarImagen(archivo, 'banners');
+export const guardarIconoCentro = (archivo) => guardarImagen(archivo, 'centros');

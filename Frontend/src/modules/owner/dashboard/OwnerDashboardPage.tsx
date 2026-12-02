@@ -41,6 +41,8 @@ const HOURS_SLOTS = [
 ];
 
 const ZONA_ARGENTINA = "America/Argentina/Buenos_Aires";
+const API_ORIGEN = new URL(import.meta.env.VITE_API_URL || "/api", window.location.origin).origin;
+const urlIconoCentro = (ruta?: string | null) => ruta ? new URL(ruta, API_ORIGEN).href : "";
 
 const getTodayISO = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -168,7 +170,8 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   }, [mobileMenuOpen]);
 
   // Datos reales del centro y del administrador autenticado.
-  const [centerInfo, setCenterInfo] = useState({ name: "", tagline: "", address: "", phone: "" });
+  const [centerInfo, setCenterInfo] = useState({ name: "", tagline: "", address: "", phone: "", iconUrl: "" });
+  const [centerIconError, setCenterIconError] = useState(false);
   const [profileInfo, setProfileInfo] = useState({ name: "", email: "", role: "Administrador" });
   const [resumenCargando, setResumenCargando] = useState(true);
   const [resumenError, setResumenError] = useState("");
@@ -197,7 +200,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     setResumenCargando(true);
     setResumenError("");
     Promise.all([
-      apiRequest<{ status: string; data: { id?: number; nombre: string; slug: string; direccion?: string; telefono?: string } }>("/centros/mi-centro", { token: tokenAdminCentro }),
+      apiRequest<{ status: string; data: { id?: number; nombre: string; slug: string; direccion?: string; telefono?: string; icono_url?: string | null } }>("/centros/mi-centro", { token: tokenAdminCentro }),
       apiRequest<{ nombre: string; email: string; rol: string; centro_id: number }>("/auth/perfil", { token: tokenAdminCentro }),
       adminCentroService.listarServicios(tokenAdminCentro),
       adminCentroService.listarProfesionales(tokenAdminCentro),
@@ -211,7 +214,8 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       if (typeof (centro.data as { id?: number }).id === "number" && usuario.centro_id !== (centro.data as { id?: number }).id) {
         throw new Error("El usuario autenticado no pertenece al centro de la sesión.");
       }
-      setCenterInfo({ name: centro.data.nombre, tagline: "", address: centro.data.direccion ?? "", phone: centro.data.telefono ?? "" });
+      setCenterInfo({ name: centro.data.nombre, tagline: "", address: centro.data.direccion ?? "", phone: centro.data.telefono ?? "", iconUrl: urlIconoCentro(centro.data.icono_url) });
+      setCenterIconError(false);
       setProfileInfo({ name: usuario.nombre, email: usuario.email, role: "Administrador" });
       setServiciosActivos(servicios.filter((item) => item.activo).length);
       setProfesionalesActivos(profesionales.filter((item) => item.activo).length);
@@ -695,6 +699,17 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       a.date === selectedDate &&
       (proFilter === "all" || a.pro === proFilter)
   );
+  const appointmentsByDate = [...appointments]
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .reduce<{ date: string; items: AppointmentItem[] }[]>((groups, appointment) => {
+      const lastGroup = groups[groups.length - 1];
+      if (!lastGroup || lastGroup.date !== appointment.date) {
+        groups.push({ date: appointment.date, items: [appointment] });
+      } else {
+        lastGroup.items.push(appointment);
+      }
+      return groups;
+    }, []);
 
   return (
     <div className="admin-app">
@@ -724,7 +739,9 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
             className="center-switch"
             onClick={() => setCenterMenuOpen((prev) => !prev)}
           >
-            <span className="center-logo">{getInitials(centerInfo.name)}</span>
+            {centerInfo.iconUrl && !centerIconError
+              ? <img className="center-logo center-logo-image" src={centerInfo.iconUrl} alt="" onError={() => setCenterIconError(true)} />
+              : <span className="center-logo">{getInitials(centerInfo.name)}</span>}
             <span>
               <strong>{centerInfo.name}</strong>
               <small>Centro activo</small>
@@ -1003,42 +1020,47 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                         <th className="text-right">Acciones</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {appointments.map((item) => (
-                        <tr key={item.id}>
-                          <td><strong>{item.time}</strong></td>
-                          <td>
-                            <div className="table-entity">
-                              <span className="avatar avatar-list">{item.initials}</span>
-                              <strong>{item.client}</strong>
-                            </div>
-                          </td>
-                          <td>{item.service}</td>
-                          <td>{item.pro}</td>
-                          <td>
-                            <span className={`status ${item.status === "Pendiente" ? "pending" : ""}`}>
-                              {item.status}
-                            </span>
-                          </td>
-                          <td className="text-right">
-                            <div className="table-actions">
-                              <button
-                                className="table-btn"
-                                onClick={() => setTurnosError("La edición de turnos por ADMIN_CENTRO todavía no está disponible en el backend. Podés cancelar y crear otro turno.")}
-                              >
-                                Editar
-                              </button>
-                              <button
-                                className="table-btn danger"
-                                onClick={() => void handleDeleteAppointment(item.id)}
-                              >
-                                Cancelar
-                              </button>
-                            </div>
-                          </td>
+                    {appointmentsByDate.map((group) => (
+                      <tbody key={group.date} className="appointment-day-group">
+                        <tr className="appointment-day-heading">
+                          <th colSpan={6} scope="rowgroup">{formatDisplayDate(group.date)}</th>
                         </tr>
-                      ))}
-                    </tbody>
+                        {group.items.map((item) => (
+                          <tr key={item.id}>
+                            <td><strong>{item.time}</strong></td>
+                            <td>
+                              <div className="table-entity">
+                                <span className="avatar avatar-list">{item.initials}</span>
+                                <strong>{item.client}</strong>
+                              </div>
+                            </td>
+                            <td>{item.service}</td>
+                            <td>{item.pro}</td>
+                            <td>
+                              <span className={`status ${item.status === "Pendiente" ? "pending" : ""}`}>
+                                {item.status}
+                              </span>
+                            </td>
+                            <td className="text-right">
+                              <div className="table-actions">
+                                <button
+                                  className="table-btn"
+                                  onClick={() => setTurnosError(`La edición de turnos por ${profileInfo.name.trim() || "el administrador"} todavía no está disponible. Podés cancelar el turno y crear uno nuevo.`)}
+                                >
+                                  Editar
+                                </button>
+                                <button
+                                  className="table-btn danger"
+                                  onClick={() => void handleDeleteAppointment(item.id)}
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    ))}
                   </table>
                 </div>
               </section>
@@ -1123,7 +1145,15 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                   </div>
                 </form>
               </section>
-              {tokenAdminCentro && <BannerCentroSection token={tokenAdminCentro} />}
+              {tokenAdminCentro && (
+                <BannerCentroSection
+                  token={tokenAdminCentro}
+                  onIconoCentroActualizado={(iconUrl) => {
+                    setCenterInfo((actual) => ({ ...actual, iconUrl }));
+                    setCenterIconError(false);
+                  }}
+                />
+              )}
             </>
           )}
 
@@ -1241,25 +1271,25 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                 />
               </label>
               {busquedaCliente.trim() && clienteSeleccionado === null && (
-                <div style={{ maxHeight: 160, overflowY: "auto", border: "1px solid #e9dfd8", borderRadius: 10, marginTop: -8, marginBottom: 12 }}>
+                <div className="client-suggestions">
                   {turnoClientes.filter((cliente) =>
                     cliente.nombre.toLocaleLowerCase("es-AR").includes(busquedaCliente.trim().toLocaleLowerCase("es-AR"))
                   ).slice(0, 12).map((cliente) => (
                     <button
                       key={cliente.id}
                       type="button"
+                      className="client-suggestion"
                       onClick={() => {
                         setClienteSeleccionado(cliente.id);
                         setBusquedaCliente(cliente.nombre);
                       }}
-                      style={{ display: "block", width: "100%", padding: 10, border: 0, borderBottom: "1px solid #eee", background: "#fff", textAlign: "left", cursor: "pointer" }}
                     >
                       <strong>{cliente.nombre}</strong>
-                      <small style={{ display: "block", color: "#777" }}>{cliente.email}</small>
+                      <small className="client-suggestion-email">{cliente.email}</small>
                     </button>
                   ))}
                   {!turnoClientes.some((cliente) => cliente.nombre.toLocaleLowerCase("es-AR").includes(busquedaCliente.trim().toLocaleLowerCase("es-AR"))) && (
-                    <p style={{ padding: 10 }}>No hay coincidencias. Registrá primero al cliente en Clientes.</p>
+                    <p className="client-suggestions-empty">No hay coincidencias. Registrá primero al cliente en Clientes.</p>
                   )}
                 </div>
               )}

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { Brand } from "../../../components/Brand";
 import { ThemeToggle } from "../../../components/Theme";
 import { Icon } from "../../../components/Icon";
+import { PasswordInput } from "../../../components/PasswordInput";
 import { authService } from "../../../services/auth.service";
 
 const SUPERADMIN_PANEL_PATH = "/__platform/9e4c2b71/panel";
@@ -123,10 +124,9 @@ export const SuperadminLoginPage = () => {
             Contraseña
           </label>
 
-          <input
+          <PasswordInput
             id="superadmin-password"
             name="password"
-            type="password"
             autoComplete="current-password"
             placeholder="Ingresá tu contraseña"
             value={password}

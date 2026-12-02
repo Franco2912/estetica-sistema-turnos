@@ -185,3 +185,47 @@ test('CT-AUTH-05 GET /api/auth/perfil', async (t) => {
     assert.equal(body.id, clienteFixture.id);
     assert.equal('password_hash' in body, false);
 });
+
+test('PATCH /api/auth/perfil actualiza solo los datos del cliente autenticado', async (t) => {
+    mockCentroContexto(t);
+    const usuario = {
+        ...clienteFixture,
+        telefono: '+54 11 1234 5678',
+        async update(datos) {
+            Object.assign(this, datos);
+            return this;
+        },
+        toJSON() {
+            return {
+                id: this.id,
+                nombre: this.nombre,
+                email: this.email,
+                telefono: this.telefono,
+                rol: this.rol,
+                centro_id: this.centro_id
+            };
+        }
+    };
+    t.mock.method(UsuarioRepository, 'buscarPorId', async () => usuario);
+    t.mock.method(Usuario, 'findOne', async () => null);
+
+    const response = await fetch(`${baseUrl}/api/auth/perfil`, {
+        method: 'PATCH',
+        headers: {
+            authorization: `Bearer ${crearToken()}`,
+            'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+            nombre: 'Cliente actualizado',
+            email: 'cliente.actualizado@example.com',
+            telefono: '+54 11 8765 4321'
+        })
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.nombre, 'Cliente actualizado');
+    assert.equal(body.data.email, 'cliente.actualizado@example.com');
+    assert.equal(body.data.telefono, '+54 11 8765 4321');
+    assert.equal('password_hash' in body.data, false);
+});

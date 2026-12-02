@@ -1,4 +1,5 @@
 import { Icon } from "@/components/Icon";
+import { PasswordInput } from "@/components/PasswordInput";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { type ClientUser } from "../types/ClientUser";
 import { apiRequest, ApiError } from "@/services/api";
@@ -230,8 +231,7 @@ export const ClientAuthModal = ({
               required
             />
 
-            <input
-              type="password"
+            <PasswordInput
               placeholder="Tu contraseña"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -1,0 +1,58 @@
+.not-found-page {
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.not-found-content {
+  display: grid;
+  place-items: center;
+  padding: clamp(48px, 10vh, 100px) 20px;
+}
+
+.not-found-card {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 560px);
+  padding: clamp(32px, 6vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.not-found-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 20px;
+  border-radius: 20px;
+  background: var(--coral-soft);
+  color: var(--coral-dark);
+}
+
+.not-found-code {
+  color: var(--coral-dark);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.not-found-card h1 {
+  margin: 12px 0;
+  font-size: clamp(26px, 5vw, 36px);
+  line-height: 1.15;
+}
+
+.not-found-card p {
+  max-width: 400px;
+  margin: 0 0 26px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.not-found-home {
+  text-decoration: none;
+}

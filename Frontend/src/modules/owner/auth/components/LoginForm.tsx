@@ -1,6 +1,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
+import { PasswordInput } from "@/components/PasswordInput";
 
 interface LoginFormProps {
   onSubmit: (email: string, password: string) => Promise<void>;
@@ -52,8 +53,7 @@ export const LoginForm = ({
 
       <label>
         Contraseña
-        <input
-          type="password"
+        <PasswordInput
           placeholder="Ingresá tu contraseña"
           value={password}
           onChange={(event) => setPassword(event.target.value)}

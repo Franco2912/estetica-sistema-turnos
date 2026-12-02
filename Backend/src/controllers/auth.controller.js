@@ -1,7 +1,9 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { Op, col, fn, where } from 'sequelize';
 import UsuarioRepository from '../repositories/usuario.repository.js';
 import { Centro } from '../db/models/centro.js';
+import { Usuario } from '../db/models/usuario.js';
 
 /**
  * Registro de nuevos usuarios (Clientes o Administradores)
@@ -258,6 +260,58 @@ export const obtenerPerfil = async (req, res) => {
         return res.status(500).json({
             error: 'Error al obtener el perfil de usuario.',
             detalle: error.message
+        });
+    }
+};
+
+export const actualizarPerfilCliente = async (req, res) => {
+    try {
+        const usuario = await UsuarioRepository.buscarPorId(req.usuario.id, req.centroId);
+        if (!usuario || usuario.rol !== 'CLIENTE') {
+            return res.status(404).json({ error: 'Perfil de cliente no encontrado.' });
+        }
+
+        const datosActualizados = {
+            nombre: req.body.nombre.trim(),
+            email: req.body.email.trim().toLowerCase(),
+            telefono: req.body.telefono.trim()
+        };
+        const usuarioDuplicado = await Usuario.findOne({
+            where: {
+                centro_id: req.centroId,
+                id: { [Op.ne]: usuario.id },
+                [Op.or]: [
+                    where(fn('LOWER', col('email')), datosActualizados.email),
+                    { telefono: datosActualizados.telefono }
+                ]
+            }
+        });
+
+        if (usuarioDuplicado) {
+            return res.status(409).json({
+                error: 'El correo electrónico o teléfono ya está registrado en este centro.'
+            });
+        }
+
+        const usuarioActualizado = await usuario.update(datosActualizados);
+        const datosPerfil = usuarioActualizado.toJSON();
+        delete datosPerfil.password_hash;
+
+        return res.status(200).json({
+            status: 'success',
+            data: datosPerfil
+        });
+    } catch (error) {
+        console.error('Error al actualizar el perfil del cliente:', error);
+
+        if (error.name === 'SequelizeUniqueConstraintError') {
+            return res.status(409).json({
+                error: 'El correo electrónico ya está registrado en este centro.'
+            });
+        }
+
+        return res.status(500).json({
+            error: 'Error al actualizar el perfil del cliente.'
         });
     }
 };

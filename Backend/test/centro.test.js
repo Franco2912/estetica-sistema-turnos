@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { unlink } from 'node:fs/promises';
+import path from 'node:path';
 import { test } from 'node:test';
 import app from '../src/app.js';
 import centroRepository from '../src/repositories/centro.repository.js';
@@ -227,4 +229,141 @@ test('CT-CENTRO-13 PATCH /api/centros/mi-centro/configuracion', async (t) => {
 
     assert.equal(response.status, 200);
     assert.equal((await response.json()).data.tiempo_entre_turnos, 15);
+});
+
+test('CT-CENTRO-14 PATCH /api/centros/mi-centro/configuracion guarda el encuadre del banner', async (t) => {
+    mockCentroContexto(t);
+    t.mock.method(centroRepository, 'obtenerPorId', async () => centroFixture);
+    t.mock.method(centroRepository, 'actualizar', async (_centro, datos) => ({
+        ...centroFixture,
+        ...datos
+    }));
+
+    const response = await fetch(`${baseUrl}/api/centros/mi-centro/configuracion`, {
+        method: 'PATCH',
+        headers: {
+            authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`,
+            'content-type': 'application/json'
+        },
+        body: JSON.stringify({ banner_position_x: 20, banner_position_y: 80 })
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.data.banner_position_x, 20);
+    assert.equal(body.data.banner_position_y, 80);
+});
+
+test('CT-CENTRO-15 PATCH /api/centros/mi-centro/configuracion rechaza encuadres fuera de 0–100', async (t) => {
+    mockCentroContexto(t);
+
+    for (const posicion of [
+        { banner_position_x: -1 },
+        { banner_position_y: 101 }
+    ]) {
+        const response = await fetch(`${baseUrl}/api/centros/mi-centro/configuracion`, {
+            method: 'PATCH',
+            headers: {
+                authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`,
+                'content-type': 'application/json'
+            },
+            body: JSON.stringify(posicion)
+        });
+
+        assert.equal(response.status, 400);
+    }
+});
+
+test('CT-CENTRO-16 PATCH /api/centros/mi-centro/configuracion guarda el icono del centro', async (t) => {
+    mockCentroContexto(t);
+    t.mock.method(centroRepository, 'obtenerPorId', async () => centroFixture);
+    t.mock.method(centroRepository, 'actualizar', async (_centro, datos) => ({
+        ...centroFixture,
+        ...datos
+    }));
+
+    let archivoGuardado;
+    try {
+        const formulario = new FormData();
+        const contenido = Buffer.alloc(5 * 1024 * 1024);
+        contenido.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        formulario.append(
+            'icono',
+            new Blob([contenido], {
+                type: 'image/png'
+            }),
+            'icono.png'
+        );
+
+        const response = await fetch(`${baseUrl}/api/centros/mi-centro/configuracion`, {
+            method: 'PATCH',
+            headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}` },
+            body: formulario
+        });
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.match(body.data.icono_url, /^\/uploads\/centros\/.+\.png$/);
+        archivoGuardado = path.resolve('uploads', 'centros', path.basename(body.data.icono_url));
+        const imagenServida = await fetch(`${baseUrl}${body.data.icono_url}`);
+        assert.equal(imagenServida.status, 200);
+    } finally {
+        if (archivoGuardado) await unlink(archivoGuardado);
+    }
+});
+
+test('CT-CENTRO-17 PATCH /api/centros/mi-centro/configuracion limita el icono a 5 MB', async (t) => {
+    mockCentroContexto(t);
+
+    const formulario = new FormData();
+    formulario.append(
+        'icono',
+        new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: 'image/png' }),
+        'icono-grande.png'
+    );
+
+    const response = await fetch(`${baseUrl}/api/centros/mi-centro/configuracion`, {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}` },
+        body: formulario
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 413);
+    assert.match(body.message, /5 MB/);
+});
+
+test('PATCH /api/centros/mi-centro/configuracion restablece el banner y el icono predeterminados', async (t) => {
+    mockCentroContexto(t);
+    const centroConImagenes = {
+        ...centroFixture,
+        banner_url: 'https://example.com/banner.jpg',
+        icono_url: 'https://example.com/icono.png'
+    };
+    t.mock.method(centroRepository, 'obtenerPorId', async () => centroConImagenes);
+    t.mock.method(centroRepository, 'actualizar', async (_centro, datos) => ({
+        ...centroConImagenes,
+        ...datos
+    }));
+
+    const formulario = new FormData();
+    formulario.append('eliminar_banner', 'true');
+    formulario.append('eliminar_icono', 'true');
+    formulario.append('titulo_pagina', 'Centro de prueba');
+    formulario.append('descripcion_pagina', '');
+    formulario.append('banner_position_x', '20');
+    formulario.append('banner_position_y', '80');
+
+    const response = await fetch(`${baseUrl}/api/centros/mi-centro/configuracion`, {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}` },
+        body: formulario
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.data.banner_url, null);
+    assert.equal(body.data.icono_url, null);
+    assert.equal(body.data.banner_position_x, 50);
+    assert.equal(body.data.banner_position_y, 50);
 });

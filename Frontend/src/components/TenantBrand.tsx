@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Icon } from "./Icon"; // ajustá la ruta según tu carpeta
 
 interface TenantBrandProps {
@@ -6,10 +7,16 @@ interface TenantBrandProps {
 }
 
 export const TenantBrand = ({ name, logoUrl }: TenantBrandProps) => {
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [logoUrl]);
+
   return (
     <div className="tenant-brand">
-      {logoUrl ? (
-        <img src={logoUrl} alt={name} className="tenant-logo" />
+      {logoUrl && !logoError ? (
+        <img src={logoUrl} alt="" aria-hidden="true" className="tenant-logo" onError={() => setLogoError(true)} />
       ) : (
         <span className="tenant-mark" aria-hidden="true">
           <Icon name="sparkle" size={16} />

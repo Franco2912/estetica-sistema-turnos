@@ -3,5 +3,5 @@ export interface ClientUser {
   name: string;
   initials: string;
   email: string;
-//   phone?: string; 
+  phone?: string;
 }

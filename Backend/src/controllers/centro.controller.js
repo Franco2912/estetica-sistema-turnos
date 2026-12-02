@@ -1,6 +1,6 @@
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { guardarBanner } from '../services/banner.service.js';
+import { guardarBanner, guardarIconoCentro } from '../services/banner.service.js';
 import centroRepository from '../repositories/centro.repository.js';
 
 
@@ -154,6 +154,7 @@ export const activarCentro = async (req, res) => {
 
 export const actualizarConfiguracionMiCentro = async (req, res) => {
     let nuevaRutaBanner = null;
+    let nuevaRutaIcono = null;
 
     try {
         const centroId = req.centroId;
@@ -183,18 +184,48 @@ export const actualizarConfiguracionMiCentro = async (req, res) => {
                 req.body.descripcion_pagina;
         }
 
-        // Si recibimos una imagen, la guardamos.
-        if (req.file) {
+        if (req.body.banner_position_x !== undefined) {
+            datosActualizar.banner_position_x =
+                req.body.banner_position_x;
+        }
+
+        if (req.body.banner_position_y !== undefined) {
+            datosActualizar.banner_position_y =
+                req.body.banner_position_y;
+        }
+
+        const archivoBanner = req.files?.banner?.[0];
+        const archivoIcono = req.files?.icono?.[0];
+
+        if (req.body.eliminar_banner === true && !archivoBanner) {
+            datosActualizar.banner_url = null;
+            datosActualizar.banner_position_x = 50;
+            datosActualizar.banner_position_y = 50;
+        }
+
+        if (req.body.eliminar_icono === true && !archivoIcono) {
+            datosActualizar.icono_url = null;
+        }
+
+        if (archivoBanner || archivoIcono) {
             try {
-                nuevaRutaBanner = await guardarBanner(req.file);
+                if (archivoBanner) {
+                    nuevaRutaBanner = await guardarBanner(archivoBanner);
+                }
+                if (archivoIcono) {
+                    nuevaRutaIcono = await guardarIconoCentro(archivoIcono);
+                }
             } catch (error) {
+                if (nuevaRutaBanner) {
+                    await unlink(path.resolve('uploads', 'banners', path.basename(nuevaRutaBanner)));
+                }
                 return res.status(400).json({
                     status: 'error',
                     message: error.message
                 });
             }
-
-            datosActualizar.banner_url = nuevaRutaBanner;
+            if (nuevaRutaBanner) datosActualizar.banner_url = nuevaRutaBanner;
+            if (nuevaRutaIcono) datosActualizar.icono_url = nuevaRutaIcono;
         }
 
         const centroActualizado = await centroRepository.actualizar(
@@ -224,6 +255,49 @@ export const actualizarConfiguracionMiCentro = async (req, res) => {
             }
         }
 
+        if (
+            nuevaRutaIcono &&
+            centro.icono_url &&
+            centro.icono_url.startsWith('/uploads/centros/') &&
+            centro.icono_url !== nuevaRutaIcono
+        ) {
+            try {
+                await unlink(
+                    path.resolve('uploads', 'centros', path.basename(centro.icono_url))
+                );
+            } catch (error) {
+                console.error('No se pudo eliminar el icono anterior:', error);
+            }
+        }
+
+        if (
+            req.body.eliminar_banner === true &&
+            !archivoBanner &&
+            centro.banner_url?.startsWith('/uploads/banners/')
+        ) {
+            try {
+                await unlink(
+                    path.resolve('uploads', 'banners', path.basename(centro.banner_url))
+                );
+            } catch (error) {
+                console.error('No se pudo eliminar el banner:', error);
+            }
+        }
+
+        if (
+            req.body.eliminar_icono === true &&
+            !archivoIcono &&
+            centro.icono_url?.startsWith('/uploads/centros/')
+        ) {
+            try {
+                await unlink(
+                    path.resolve('uploads', 'centros', path.basename(centro.icono_url))
+                );
+            } catch (error) {
+                console.error('No se pudo eliminar el icono:', error);
+            }
+        }
+
         return res.status(200).json({
             status: 'success',
             message: 'Configuración del centro actualizada correctamente',
@@ -247,6 +321,18 @@ export const actualizarConfiguracionMiCentro = async (req, res) => {
             } catch (errorArchivo) {
                 console.error(
                     'No se pudo limpiar el banner nuevo:',
+                    errorArchivo
+                );
+            }
+        }
+        if (nuevaRutaIcono) {
+            try {
+                await unlink(
+                    path.resolve('uploads', 'centros', path.basename(nuevaRutaIcono))
+                );
+            } catch (errorArchivo) {
+                console.error(
+                    'No se pudo limpiar el icono nuevo:',
                     errorArchivo
                 );
             }

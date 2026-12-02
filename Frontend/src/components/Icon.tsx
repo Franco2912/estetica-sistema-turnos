@@ -6,6 +6,8 @@ export type IconName =
   | "check"
   | "chevron"
   | "clock"
+  | "eye"
+  | "eyeOff"
   | "grid"
   | "home"
   | "logout"
@@ -32,6 +34,20 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="m3 3 18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M5.5 5.6C3.4 7 2 9.5 2 12c0 0 3.6 7 10 7 1.7 0 3.2-.5 4.5-1.2" />
+      <path d="M14.1 5.2A10.8 10.8 0 0 1 22 12s-.9 1.7-2.6 3.3" />
     </>
   ),
   grid: (

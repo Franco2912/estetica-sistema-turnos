@@ -9,7 +9,7 @@ const formatosPermitidos = [
 
 const almacenamiento = multer.memoryStorage();
 
-export const subirBanner = multer({
+const subirImagenesCentro = multer({
     storage: almacenamiento,
 
     limits: {
@@ -25,7 +25,10 @@ export const subirBanner = multer({
 
         callback(null, true);
     }
-}).single('banner');
+}).fields([
+    { name: 'banner', maxCount: 1 },
+    { name: 'icono', maxCount: 1 }
+]);
 
 export const validarConfiguracionMiCentro = (req, res, next) => {
     const { error, value } = actualizarConfiguracionCentroSchema.validate(
@@ -37,13 +40,13 @@ export const validarConfiguracionMiCentro = (req, res, next) => {
     );
 
     if (error) {
-        const soloBanner =
-            Boolean(req.file) &&
+        const recibioImagen =
+            Boolean(req.files?.banner?.length || req.files?.icono?.length) &&
             error.details.every(
                 detalle => detalle.type === 'object.min'
             );
 
-        if (!soloBanner) {
+        if (!recibioImagen) {
             return res.status(400).json({
                 status: 'error',
                 message: 'Datos de configuración inválidos',
@@ -56,6 +59,8 @@ export const validarConfiguracionMiCentro = (req, res, next) => {
     next();
 };
 
+export const subirBanner = subirImagenesCentro;
+
 export const manejarErrorBanner = (error, req, res, next) => {
     if (!error) {
         return next();
@@ -67,8 +72,8 @@ export const manejarErrorBanner = (error, req, res, next) => {
         ).json({
             status: 'error',
             message: error.code === 'LIMIT_FILE_SIZE'
-                ? 'El banner no puede superar los 5 MB.'
-                : 'Error al subir el banner.'
+                ? 'La imagen no puede superar los 5 MB.'
+                : 'Error al subir la imagen.'
         });
     }
 

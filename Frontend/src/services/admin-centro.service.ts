@@ -1,5 +1,6 @@
 
 import { apiRequest } from "./api";
+import type { ServiceIcon } from "../constants/serviceIcons";
 
 /* ========================================
    SERVICIOS
@@ -10,6 +11,7 @@ export interface ServicioCentro {
   centro_id: number;
   nombre: string;
   descripcion: string | null;
+  icono: ServiceIcon | null;
   precio: number | string;
   duracion_minutos: number;
   activo: boolean;
@@ -18,6 +20,7 @@ export interface ServicioCentro {
 export interface ServicioFormulario {
   nombre: string;
   descripcion?: string | null;
+  icono: ServiceIcon | null;
   precio: number;
   duracion_minutos: number;
 }

@@ -68,7 +68,34 @@ export const actualizarConfiguracionCentroSchema = Joi.object({
     .messages({
       'string.base': 'La descripción debe ser un texto.',
       'string.max': 'La descripción no puede superar los 2000 caracteres.'
-    })
+    }),
+
+  banner_position_x: Joi.number()
+    .integer()
+    .min(0)
+    .max(100)
+    .optional()
+    .messages({
+      'number.base': 'La posición horizontal del banner debe ser un número.',
+      'number.integer': 'La posición horizontal del banner debe ser un entero.',
+      'number.min': 'La posición horizontal del banner no puede ser menor que 0.',
+      'number.max': 'La posición horizontal del banner no puede superar 100.'
+    }),
+
+  banner_position_y: Joi.number()
+    .integer()
+    .min(0)
+    .max(100)
+    .optional()
+    .messages({
+      'number.base': 'La posición vertical del banner debe ser un número.',
+      'number.integer': 'La posición vertical del banner debe ser un entero.',
+      'number.min': 'La posición vertical del banner no puede ser menor que 0.',
+      'number.max': 'La posición vertical del banner no puede superar 100.'
+    }),
+
+  eliminar_banner: Joi.boolean().optional(),
+  eliminar_icono: Joi.boolean().optional()
 
 }).min(1).messages({
   'object.min': 'Debe enviar al menos un campo para actualizar la configuración.'

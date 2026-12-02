@@ -14,6 +14,7 @@ Aplicación web de Agendia para clientes, administradores de centros y superadmi
 - Elegir un servicio, un profesional habilitado y un horario disponible.
 - Registrarse o iniciar sesión en el centro y crear una reserva.
 - Consultar los turnos propios y ver su estado, fecha, profesional, duración y precio.
+- Cancelar turnos propios reservados que todavía no comenzaron.
 
 ### Administrador de centro
 
@@ -35,6 +36,7 @@ La interfaz no permite editar directamente un turno desde la agenda administrati
 
 - Incluye la página web de finalización de registro vinculada al flujo de Telegram.
 - El webhook, el chatbot y sus dependencias se implementan/configuran principalmente en el backend. Consultá la [documentación del backend](../Backend/docs/README.md); su disponibilidad depende de la configuración de los servicios externos.
+- El enlace a `@asistente_estetica_bot` aparece en la página inicial y las páginas públicas de los centros; abre Telegram en una pestaña nueva. Actualmente, el bot del backend solo atiende al centro configurado mediante `TELEGRAM_CENTRO_ID`.
 
 ## Estado e integración
 

@@ -8,6 +8,7 @@ import { SuperadminLoginPage } from "../modules/superadmin/auth/SuperadminLoginP
 import { AgendiaHomePage } from "../modules/agendia/AgendiaHomePage";
 import { AdminDashboardPage } from "../modules/superadmin/dashboard/AdminDashboardPage";
 import { TelegramRegistrationPage } from "../modules/telegram/TelegramRegistrationPage";
+import { NotFoundPage } from "../components/NotFoundPage";
 
 import { authService } from "../services/auth.service";
 
@@ -71,6 +72,7 @@ export const AppRoutes = () => {
 
       {/* Página pública para clientes */}
       <Route path="/:businessSlug" element={<ClientBookingPage />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };

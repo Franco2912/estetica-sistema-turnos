@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../../../components/Icon";
+import { ServiceImage } from "../../../components/ServiceImage";
 import { apiRequest } from "../../../services/api";
+import "./ProfesionalesCentroSection.css";
 import {
   adminCentroService,
   type ProfesionalCentro,
@@ -270,7 +272,7 @@ export const ProfesionalesCentroSection = ({ token }: Props) => {
   );
 
   return (
-    <>
+    <div className="professionals-section">
       <section className="welcome">
         <span>
           <h2>Equipo de profesionales</h2>
@@ -286,16 +288,12 @@ export const ProfesionalesCentroSection = ({ token }: Props) => {
       {error && <p role="alert" style={{ color: "#b94f3e" }}>{error}</p>}
 
       {abierto && (
-        <section className="panel admin-form-panel">
-          <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 22 }}>
+        <section className="panel admin-form-panel professionals-editor-panel">
+          <div className="professionals-stepper">
             {[1, 2].map((n) => (
-              <div key={n} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{
-                  width: 30, height: 30, display: "grid", placeItems: "center",
-                  borderRadius: "50%", background: paso === n ? "#c96e5a" : "#f4e7e2",
-                  color: paso === n ? "white" : "#995d50", fontWeight: 700,
-                }}>{n}</span>
-                <strong style={{ fontSize: 13 }}>{n === 1 ? "Datos y servicios" : "Horarios"}</strong>
+              <div key={n} className="professionals-step">
+                <span className={`professionals-step-number${paso === n ? " is-active" : ""}`}>{n}</span>
+                <strong>{n === 1 ? "Datos y servicios" : "Horarios"}</strong>
               </div>
             ))}
           </div>
@@ -323,26 +321,20 @@ export const ProfesionalesCentroSection = ({ token }: Props) => {
                 ))}
               </div>
               <h4 style={{ marginTop: 24 }}>Servicios asignados</h4>
-              <p style={{ fontSize: 13, color: "#777", marginBottom: 12 }}>Seleccioná los servicios que puede realizar.</p>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: 12 }}>
+              <p className="professionals-help-text">Seleccioná los servicios que puede realizar.</p>
+              <div className="professionals-service-grid">
                 {serviciosDisponibles.map((servicio) => {
                   const seleccionado = (datos.servicios ?? []).includes(servicio.id);
                   return (
                     <button key={servicio.id} type="button" aria-pressed={seleccionado}
                       onClick={() => alternarServicio(servicio.id)}
-                      style={{
-                        padding: 14, borderRadius: 12, minHeight: 94,
-                        background: seleccionado ? "#fdf1ed" : "#fff",
-                        border: seleccionado ? "2px solid #c96e5a" : "1px solid #e9dfd8",
-                        textAlign: "left", cursor: "pointer", display: "flex",
-                        flexDirection: "column", justifyContent: "space-between",
-                      }}>
-                      <span style={{ display: "flex", justifyContent: "space-between", color: "#c96e5a" }}>
-                        <Icon name="scissors" />
-                        <span aria-hidden="true">{seleccionado ? "✓" : "○"}</span>
+                      className={`professionals-service-card${seleccionado ? " is-selected" : ""}`}>
+                      <span className="professionals-service-card-icon">
+                        <ServiceImage name={servicio.nombre} icono={servicio.icono} />
+                        <span className="professionals-service-card-check" aria-hidden="true">{seleccionado ? "✓" : "○"}</span>
                       </span>
-                      <strong style={{ color: "#29242b" }}>{servicio.nombre}</strong>
-                      <small style={{ color: "#a06456" }}>{seleccionado ? "Seleccionado" : "Seleccionar"}</small>
+                      <strong>{servicio.nombre}</strong>
+                      <small>{seleccionado ? "Seleccionado" : "Seleccionar"}</small>
                     </button>
                   );
                 })}
@@ -355,24 +347,18 @@ export const ProfesionalesCentroSection = ({ token }: Props) => {
           ) : (
             <div className="admin-form">
               <h3>Disponibilidad semanal</h3>
-              <p style={{ fontSize: 13, color: "#777" }}>Activá los días y elegí el horario de atención de cada uno.</p>
-              <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+              <p className="professionals-help-text">Activá los días y elegí el horario de atención de cada uno.</p>
+              <div className="professionals-schedule-list">
                 {agenda.map((config) => (
-                  <div key={config.dia} style={{
-                    border: "1px solid #e9dfd8", borderRadius: 12, padding: 14,
-                    background: config.activo ? "#fffaf8" : "#fff",
-                  }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                  <div key={config.dia} className={`professionals-schedule-day${config.activo ? " is-active" : ""}`}>
+                    <label className="professionals-schedule-day-toggle">
                       <input type="checkbox" checked={config.activo}
                         onChange={(e) => cambiarDia(config.dia, { activo: e.target.checked })}
-                        style={{ width: 18, height: 18, minWidth: 18, accentColor: "#c96e5a", flex: "none" }} />
+                        className="professionals-schedule-checkbox" />
                       <strong>{DIAS.find((d) => d.valor === config.dia)?.nombre}</strong>
-                      <span style={{ marginLeft: "auto", fontSize: 12, color: "#888" }}>
-                        {config.activo ? "Atiende" : "No atiende"}
-                      </span>
                     </label>
                     {config.activo && (
-                      <div className="form-grid-2" style={{ marginTop: 12 }}>
+                      <div className="form-grid-2 professionals-schedule-fields">
                         <label>
                           <span>Desde</span>
                           <input type="time" value={config.desde}
@@ -443,6 +429,6 @@ export const ProfesionalesCentroSection = ({ token }: Props) => {
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 };

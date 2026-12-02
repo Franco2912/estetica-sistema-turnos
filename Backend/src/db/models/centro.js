@@ -34,6 +34,28 @@ export const Centro = sequelize.define('Centro', {
     type: DataTypes.STRING(255),
     allowNull: true
   },
+  icono_url: {
+    type: DataTypes.STRING(255),
+    allowNull: true
+  },
+  banner_position_x: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 50,
+    validate: {
+      min: 0,
+      max: 100
+    }
+  },
+  banner_position_y: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 50,
+    validate: {
+      min: 0,
+      max: 100
+    }
+  },
   titulo_pagina: {
     type: DataTypes.STRING(150),
     allowNull: true

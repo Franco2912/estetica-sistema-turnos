@@ -9,6 +9,7 @@ export const crearServicioSchema = Joi.object({
         'any.required': 'El campo nombre es obligatorio.'
     }),
     descripcion: Joi.string().allow('', null),
+    icono: Joi.string().valid('facial', 'manicure', 'massage', 'hair', 'services').allow('', null),
     precio: Joi.number().positive().precision(2).required().messages({
         'number.base': 'El precio debe ser un número.',
         'number.positive': 'El precio debe ser mayor a 0.',
@@ -25,6 +26,7 @@ export const crearServicioSchema = Joi.object({
 export const actualizarServicioSchema = Joi.object({
     nombre: Joi.string().min(3).max(100),
     descripcion: Joi.string().allow('', null),
+    icono: Joi.string().valid('facial', 'manicure', 'massage', 'hair', 'services').allow('', null),
     precio: Joi.number().positive().precision(2),
     duracion_minutos: Joi.number().integer().positive(),
     activo: Joi.boolean()

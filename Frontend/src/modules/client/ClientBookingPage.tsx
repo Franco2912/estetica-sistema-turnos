@@ -1,17 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
 import { Brand } from "../../components/Brand";
 import { Icon } from "../../components/Icon";
 import { ThemeToggle } from "../../components/Theme";
 import { ServiceImage } from "../../components/ServiceImage";
+import type { ServiceIcon } from "../../constants/serviceIcons";
 import { TenantBrand } from "@/components/TenantBrand";
-import { apiRequest } from "@/services/api";
+import { NotFoundPage } from "@/components/NotFoundPage";
+import { TelegramAssistantLink } from "@/components/TelegramAssistantLink";
+import { apiRequest, ApiError } from "@/services/api";
 import { ClientAuthModal, type AuthModalIntent } from "./components/ClientAuthModal";
 import type { ClientUser } from "./types/ClientUser";
 
 type Respuesta<T> = { status: string; data: T };
-type Centro = { id: number; nombre: string; direccion?: string; slug: string; activo?: boolean; banner_url?: string | null; titulo_pagina?: string | null; descripcion_pagina?: string | null };
-type Servicio = { id: number; nombre: string; descripcion?: string; precio: number | string; duracion_minutos: number; activo?: boolean };
+type Centro = {
+  id: number;
+  nombre: string;
+  direccion?: string;
+  slug: string;
+  activo?: boolean;
+  banner_url?: string | null;
+  icono_url?: string | null;
+  banner_position_x?: number | null;
+  banner_position_y?: number | null;
+  titulo_pagina?: string | null;
+  descripcion_pagina?: string | null;
+};
+type Servicio = {
+  id: number;
+  nombre: string;
+  descripcion?: string;
+  icono?: ServiceIcon | null;
+  precio: number | string;
+  duracion_minutos: number;
+  activo?: boolean;
+};
 type Profesional = { id: number; nombre: string; apellido: string; especialidad?: string };
 type Horario = { inicio: string; fin?: string };
 type TurnoCliente = {
@@ -22,6 +45,8 @@ type TurnoCliente = {
   servicio?: { nombre: string; precio?: number | string; duracion_minutos?: number } | null;
   profesional?: { nombre: string; apellido: string } | null;
 };
+type PerfilCliente = { id: number; nombre: string; email: string; telefono: string | null };
+type FormularioPerfilCliente = { nombre: string; email: string; telefono: string };
 const fechaHoraArgentina = (iso: string) => new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric",
   month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -48,6 +73,7 @@ const fechaVisible = (fecha: string) => new Intl.DateTimeFormat("es-AR", { timeZ
 const horaArgentina = (iso: string) => new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 const precioArgentina = (precio: number | string) => { const valor = Number(precio); return Number.isFinite(valor) ? new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(valor) : String(precio); };
 const errorMensaje = (e: unknown) => e instanceof Error ? e.message : "Ocurrió un error inesperado.";
+const inicialesCliente = (nombre: string) => nombre.trim().split(/\s+/).slice(0, 2).map(parte => parte[0]?.toUpperCase() ?? "").join("") || "CL";
 
 export const ClientBookingPage = () => {
   const { businessSlug = "" } = useParams<{ businessSlug: string }>();
@@ -71,8 +97,19 @@ export const ClientBookingPage = () => {
   const [misTurnos, setMisTurnos] = useState<TurnoCliente[]>([]);
   const [cargandoMisTurnos, setCargandoMisTurnos] = useState(false);
   const [errorMisTurnos, setErrorMisTurnos] = useState("");
+  const [cancelandoTurnoId, setCancelandoTurnoId] = useState<number | null>(null);
+  const [errorCancelacion, setErrorCancelacion] = useState("");
+  const [mensajeCancelacion, setMensajeCancelacion] = useState("");
+  const [editarPerfilOpen, setEditarPerfilOpen] = useState(false);
+  const [perfilCargando, setPerfilCargando] = useState(false);
+  const [perfilCargado, setPerfilCargado] = useState(false);
+  const [perfilGuardando, setPerfilGuardando] = useState(false);
+  const [perfilError, setPerfilError] = useState("");
+  const [perfilMensaje, setPerfilMensaje] = useState("");
+  const [perfilForm, setPerfilForm] = useState<FormularioPerfilCliente>({ nombre: "", email: "", telefono: "" });
 
   const [cargando, setCargando] = useState(true);
+  const [centroNoEncontrado, setCentroNoEncontrado] = useState(false);
   const [cargandoProfesionales, setCargandoProfesionales] = useState(false);
   const [cargandoHorarios, setCargandoHorarios] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -96,18 +133,31 @@ export const ClientBookingPage = () => {
 
   useEffect(() => {
     let vigente = true;
-    setCargando(true); setError(""); setCentro(null); setServicios([]); setServicioId(null);
-    Promise.all([
-      apiRequest<Respuesta<Centro>>(`/centros/publico/${slug}`),
-      apiRequest<Respuesta<Servicio[]>>(`/centros/publico/${slug}/servicios`),
-    ]).then(([centroR, serviciosR]) => {
-      if (!vigente) return;
-      setCentro(centroR.data);
-      const activos = serviciosR.data.filter(s => s.activo !== false);
-      setServicios(activos);
-      setServicioId(null);
-    }).catch(e => { if (vigente) setError(errorMensaje(e)); })
-      .finally(() => { if (vigente) setCargando(false); });
+    setCargando(true); setError(""); setCentroNoEncontrado(false); setCentro(null); setServicios([]); setServicioId(null);
+    const cargarCentro = async () => {
+      try {
+        let centroR: Respuesta<Centro>;
+        try {
+          centroR = await apiRequest<Respuesta<Centro>>(`/centros/publico/${slug}`);
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 404) {
+            if (vigente) setCentroNoEncontrado(true);
+            return;
+          }
+          throw e;
+        }
+        const serviciosR = await apiRequest<Respuesta<Servicio[]>>(`/centros/publico/${slug}/servicios`);
+        if (!vigente) return;
+        setCentro(centroR.data);
+        setServicios(serviciosR.data.filter(s => s.activo !== false));
+        setServicioId(null);
+      } catch (e) {
+        if (vigente) setError(errorMensaje(e));
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    };
+    void cargarCentro();
     return () => { vigente = false; };
   }, [slug]);
 
@@ -236,17 +286,114 @@ export const ClientBookingPage = () => {
   const abrirMisTurnos = () => {
     setMenuOpen(false);
     setMisTurnosOpen(true);
+    setErrorCancelacion("");
+    setMensajeCancelacion("");
     void obtenerMisTurnos();
   };
+  const cancelarTurno = async (turno: TurnoCliente) => {
+    if (cancelandoTurnoId !== null || !window.confirm("¿Querés cancelar este turno?")) return;
+    const token = sessionStorage.getItem(claveToken);
+    if (!token) {
+      setErrorCancelacion("Iniciá sesión nuevamente para cancelar el turno.");
+      return;
+    }
+    setCancelandoTurnoId(turno.id);
+    setErrorCancelacion("");
+    setMensajeCancelacion("");
+    try {
+      await apiRequest(`/turnos/${turno.id}`, { method: "DELETE", token });
+      setMisTurnos(actuales => actuales.map(item => item.id === turno.id ? { ...item, estado: "cancelado" } : item));
+      setMensajeCancelacion("Tu turno fue cancelado correctamente.");
+    } catch (e) {
+      setErrorCancelacion(errorMensaje(e));
+    } finally {
+      setCancelandoTurnoId(null);
+    }
+  };
   const cerrarSesion = () => { setMisTurnosOpen(false); setMisTurnos([]); sessionStorage.removeItem(claveToken); sessionStorage.removeItem(claveUsuario); setClientUser(null); setConfirmado(false); setMenuOpen(false); };
+  const abrirEditarPerfil = async () => {
+    setMenuOpen(false);
+    setEditarPerfilOpen(true);
+    setPerfilCargando(true);
+    setPerfilCargado(false);
+    setPerfilError("");
+    setPerfilMensaje("");
+    const token = sessionStorage.getItem(claveToken);
+    if (!token) {
+      setPerfilError("Iniciá sesión nuevamente para editar tus datos.");
+      setPerfilCargando(false);
+      return;
+    }
+    try {
+      const perfil = await apiRequest<PerfilCliente>("/auth/perfil", { token });
+      setPerfilForm({
+        nombre: perfil.nombre,
+        email: perfil.email,
+        telefono: perfil.telefono ?? "",
+      });
+      setPerfilCargado(true);
+    } catch (e) {
+      setPerfilError(errorMensaje(e));
+    } finally {
+      setPerfilCargando(false);
+    }
+  };
+  const guardarPerfil = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (perfilGuardando) return;
+    const token = sessionStorage.getItem(claveToken);
+    if (!token) {
+      setPerfilError("Iniciá sesión nuevamente para guardar tus datos.");
+      return;
+    }
+    setPerfilGuardando(true);
+    setPerfilError("");
+    setPerfilMensaje("");
+    try {
+      const resultado = await apiRequest<Respuesta<PerfilCliente>>("/auth/perfil", {
+        method: "PATCH",
+        token,
+        body: JSON.stringify({
+          nombre: perfilForm.nombre.trim(),
+          email: perfilForm.email.trim().toLowerCase(),
+          telefono: perfilForm.telefono.trim(),
+        }),
+      });
+      const perfil = resultado.data;
+      const usuarioActualizado = {
+        id: perfil.id,
+        nombre: perfil.nombre,
+        email: perfil.email,
+        telefono: perfil.telefono,
+      };
+      sessionStorage.setItem(claveUsuario, JSON.stringify(usuarioActualizado));
+      setClientUser({
+        id: String(perfil.id),
+        name: perfil.nombre,
+        initials: inicialesCliente(perfil.nombre),
+        email: perfil.email,
+        phone: perfil.telefono ?? "",
+      });
+      setPerfilMensaje("Tus datos se actualizaron correctamente.");
+    } catch (e) {
+      setPerfilError(errorMensaje(e));
+    } finally {
+      setPerfilGuardando(false);
+    }
+  };
 
   if (cargando) return <div className="client-app" style={{ padding: 40, textAlign: "center" }}>Cargando centro...</div>;
+  if (centroNoEncontrado) return <NotFoundPage centro />;
   if (!centro) return <div className="client-app" style={{ padding: 40, textAlign: "center" }}><h2>Centro no disponible</h2><p>{error || "No encontramos el centro solicitado."}</p></div>;
 
   return <div className="client-app">
     <header className="topbar">
-      <TenantBrand name={centro.nombre} />
+      <TenantBrand
+        name={centro.nombre}
+        logoUrl={centro.icono_url ? new URL(centro.icono_url, API_ORIGEN).href : undefined}
+      />
       <div className="topbar-account">
+        <Link to="/" className="client-home-link">Elegir centro</Link>
         <ThemeToggle />
         {clientUser ? <div className="user-menu-wrapper">
           <button type="button" className="user-menu" onClick={() => setMenuOpen(!menuOpen)}>
@@ -254,6 +401,7 @@ export const ClientBookingPage = () => {
             <span className="avatar avatar-small">{clientUser.initials}</span><Icon name="chevron" size={15} />
           </button>
           {menuOpen && <div className="user-dropdown">
+            <button type="button" className="dropdown-item" onClick={() => void abrirEditarPerfil()}>Editar mis datos</button>
             <button type="button" className="dropdown-item" onClick={abrirMisTurnos}>Mis turnos</button>
             <button type="button" className="dropdown-item danger" onClick={cerrarSesion}>Cerrar sesión</button>
           </div>}
@@ -264,7 +412,7 @@ export const ClientBookingPage = () => {
       </div>
     </header>
     <main>
-      <section className={`hero ${centro.banner_url ? "hero--full-banner" : ""}`}><div className="hero-copy"><span className="eyebrow"><Icon name="sparkle" size={14}/> TU CENTRO DE CONFIANZA</span><h1>{centro.titulo_pagina?.trim() || centro.nombre}</h1><p>{centro.descripcion_pagina?.trim() || "Elegí tu servicio, profesional y horario. Nosotros nos ocupamos del resto."}</p></div><div className="hero-image" role="img" aria-label={`Banner de ${centro.nombre}`} style={centro.banner_url ? { backgroundImage: `url("${new URL(centro.banner_url, API_ORIGEN).href}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} /></section>
+      <section className={`hero ${centro.banner_url ? "hero--full-banner" : ""}`}><div className="hero-copy"><span className="eyebrow"><Icon name="sparkle" size={14}/> TU CENTRO DE CONFIANZA</span><h1>{centro.titulo_pagina?.trim() || centro.nombre}</h1><p>{centro.descripcion_pagina?.trim() || "Elegí tu servicio, profesional y horario. Nosotros nos ocupamos del resto."}</p></div><div className="hero-image" role="img" aria-label={`Banner de ${centro.nombre}`} style={centro.banner_url ? { backgroundImage: `url("${new URL(centro.banner_url, API_ORIGEN).href}")`, backgroundSize: "cover", backgroundPosition: `${centro.banner_position_x ?? 50}% ${centro.banner_position_y ?? 50}%` } : undefined} /></section>
       <section className="booking-section">
         <div className="section-heading"><span><small>RESERVA ONLINE</small><h2>Agendá tu próxima visita</h2></span><p>En simples pasos, sin llamadas ni esperas.</p></div>
         {error && <p role="alert" style={{ color: "#b94f3e", marginBottom: 16 }}>{error}</p>}
@@ -272,7 +420,7 @@ export const ClientBookingPage = () => {
           <div className="booking-block"><div className="step-title"><span className="step-number">1</span><span><h3>Elegí un servicio</h3><p>¿Qué te gustaría hacerte?</p></span></div>
             <div className="service-grid">{servicios.map(s => <button type="button" key={s.id} className={`service-card ${servicioId === s.id ? "selected" : ""}`} onClick={() => { setServicioId(s.id); setConfirmado(false); setError(""); }}>
               {servicioId === s.id && <span className="selected-check"><Icon name="check" size={13}/></span>}
-              <ServiceImage name={s.nombre}/><span className="service-info"><strong>{s.nombre}</strong><small>{s.descripcion || "Servicio del centro"}</small></span><span className="service-meta"><strong>{precioArgentina(s.precio)}</strong><small><Icon name="clock" size={13}/> {s.duracion_minutos} min</small></span>
+              <ServiceImage name={s.nombre} icono={s.icono}/><span className="service-info"><strong>{s.nombre}</strong><small>{s.descripcion || "Servicio del centro"}</small></span><span className="service-meta"><strong>{precioArgentina(s.precio)}</strong><small><Icon name="clock" size={13}/> {s.duracion_minutos} min</small></span>
             </button>)}</div>{servicios.length === 0 && <p>Este centro todavía no tiene servicios disponibles.</p>}
           </div>
           {servicioId !== null && <div className="booking-block"><div className="step-title"><span className="step-number">2</span><span><h3>Elegí un profesional</h3><p>Profesionales disponibles para este servicio.</p></span></div>
@@ -287,7 +435,7 @@ export const ClientBookingPage = () => {
           </div>}
         </div>
         <aside className="summary-card"><span className="summary-label">RESUMEN DE TU TURNO</span>
-          <div className="summary-service"><ServiceImage name={servicio?.nombre}/><span><strong>{servicio?.nombre || "Elegí un servicio"}</strong><small>{servicio?.descripcion || ""}</small></span></div>
+          <div className="summary-service"><ServiceImage name={servicio?.nombre} icono={servicio?.icono}/><span><strong>{servicio?.nombre || "Elegí un servicio"}</strong><small>{servicio?.descripcion || ""}</small></span></div>
           <div className="summary-line"><span><Icon name="user"/> Profesional</span><strong>{profesional ? `${profesional.nombre} ${profesional.apellido}` : "Sin seleccionar"}</strong></div>
           <div className="summary-line"><span><Icon name="calendar"/> Fecha</span><strong>{horario ? fechaVisible(fecha) : "Sin seleccionar"}</strong></div>
           <div className="summary-line"><span><Icon name="clock"/> Horario (Argentina)</span><strong>{horario ? `${horaArgentina(horario)} hs` : "Sin seleccionar"}</strong></div>
@@ -297,51 +445,101 @@ export const ClientBookingPage = () => {
         </aside></div>
       </section>
     </main>
-    <footer><div className="footer-powered"><small>Reservas con</small><Brand/></div><span>{centro.direccion || ""}</span><span>© 2026 {centro.nombre}</span></footer>
+    <footer><div className="footer-powered"><small>Reservas con</small><Link to="/" aria-label="Agendia, elegir centro"><Brand/></Link></div><span>{centro.direccion || ""}</span><span>© 2026 {centro.nombre}</span></footer>
+    <TelegramAssistantLink />
     {misTurnosOpen && (
       <div className="modal-backdrop" onClick={() => setMisTurnosOpen(false)} style={{ zIndex: 160 }}>
         <section role="dialog" aria-modal="true" aria-labelledby="titulo-mis-turnos"
           onClick={(e) => e.stopPropagation()}
-          style={{ width: "min(100%, 590px)", maxHeight: "88vh", overflowY: "auto", background: "#fff",
+          style={{ width: "min(100%, 590px)", maxHeight: "88vh", overflowY: "auto", background: "var(--white)",
             borderRadius: 18, padding: "28px 24px", boxShadow: "0 24px 70px rgba(0,0,0,.2)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
-            <h2 id="titulo-mis-turnos" style={{ fontSize: 24, color: "#29242b" }}>Mis turnos</h2>
+            <h2 id="titulo-mis-turnos" style={{ fontSize: 24, color: "var(--ink)" }}>Mis turnos</h2>
             <button type="button" aria-label="Cerrar mis turnos" onClick={() => setMisTurnosOpen(false)}
-              style={{ border: 0, background: "transparent", fontSize: 26, cursor: "pointer", color: "#756e69" }}>×</button>
+              style={{ border: 0, background: "transparent", fontSize: 26, cursor: "pointer", color: "var(--muted)" }}>×</button>
           </div>
-          <p style={{ color: "#716b67", fontSize: 14, marginBottom: 18 }}>Estas son tus reservas en {centro.nombre}.</p>
+          <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 18 }}>Estas son tus reservas en {centro.nombre}.</p>
           {cargandoMisTurnos && <p role="status">Cargando tus turnos...</p>}
           {errorMisTurnos && <p role="alert" style={{ color: "#b94f3e", marginBottom: 16 }}>{errorMisTurnos}</p>}
+          {errorCancelacion && <p role="alert" style={{ color: "var(--coral-dark)", marginBottom: 16 }}>{errorCancelacion}</p>}
+          {mensajeCancelacion && <p role="status" style={{ color: "var(--green)", marginBottom: 16 }}>{mensajeCancelacion}</p>}
           {!cargandoMisTurnos && !errorMisTurnos && misTurnos.length === 0 &&
-            <p style={{ padding: "22px 12px", textAlign: "center", color: "#716b67" }}>Todavía no tenés turnos registrados en este centro.</p>}
+            <p style={{ padding: "22px 12px", textAlign: "center", color: "var(--muted)" }}>Todavía no tenés turnos registrados en este centro.</p>}
           {!cargandoMisTurnos && !errorMisTurnos && (
             <div style={{ display: "grid", gap: 12 }}>
               {misTurnos.map((turno) => (
-                <article key={turno.id} style={{ border: "1px solid #eee2dc", borderRadius: 12, padding: 18, background: "#fffaf8" }}>
+                <article key={turno.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 18, background: "var(--paper)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10 }}>
-                    <strong style={{ color: "#29242b" }}>{turno.servicio?.nombre || "Servicio"}</strong>
-                    <span style={{ borderRadius: 20, padding: "5px 10px", background: "#f2e5df", color: "#9a5948", fontSize: 12, fontWeight: 700 }}>
+                    <strong style={{ color: "var(--ink)" }}>{turno.servicio?.nombre || "Servicio"}</strong>
+                    <span style={{ borderRadius: 20, padding: "5px 10px", background: "var(--coral-soft)", color: "var(--coral-dark)", fontSize: 12, fontWeight: 700 }}>
                       {estadoTurno(turno.estado)}
                     </span>
                   </div>
-                  <p style={{ fontSize: 14, color: "#554d48", marginBottom: 6 }}>
+                  <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
                     <strong>Profesional:</strong> {turno.profesional ? `${turno.profesional.nombre} ${turno.profesional.apellido}` : "No disponible"}
                   </p>
-                  <p style={{ fontSize: 14, color: "#554d48", marginBottom: 6 }}>
+                  <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
                     <strong>Fecha y hora:</strong> {fechaHoraArgentina(turno.fecha_hora_inicio)} hs
                   </p>
                   {turno.servicio?.duracion_minutos != null &&
-                    <p style={{ fontSize: 14, color: "#554d48", marginBottom: 6 }}><strong>Duración:</strong> {turno.servicio.duracion_minutos} min</p>}
+                    <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}><strong>Duración:</strong> {turno.servicio.duracion_minutos} min</p>}
                   {turno.servicio?.precio != null &&
-                    <p style={{ fontSize: 14, color: "#554d48" }}><strong>Precio:</strong> {precioArgentina(turno.servicio.precio)}</p>}
+                    <p style={{ fontSize: 14, color: "var(--ink)" }}><strong>Precio:</strong> {precioArgentina(turno.servicio.precio)}</p>}
+                  {turno.estado.toLowerCase() === "reservado" && new Date(turno.fecha_hora_inicio).getTime() > Date.now() && (
+                    <button
+                      type="button"
+                      className="table-btn danger"
+                      style={{ marginTop: 12 }}
+                      disabled={cancelandoTurnoId !== null}
+                      onClick={() => void cancelarTurno(turno)}
+                    >
+                      {cancelandoTurnoId === turno.id ? "Cancelando..." : "Cancelar turno"}
+                    </button>
+                  )}
                 </article>
               ))}
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, flexWrap: "wrap", marginTop: 20 }}>
-            <button type="button" className="table-btn" onClick={() => void obtenerMisTurnos()} disabled={cargandoMisTurnos}>Actualizar</button>
+            <button type="button" className="table-btn" onClick={() => void obtenerMisTurnos()} disabled={cargandoMisTurnos || cancelandoTurnoId !== null}>Actualizar</button>
             <button type="button" className="primary-button" onClick={() => setMisTurnosOpen(false)}>Cerrar</button>
           </div>
+        </section>
+      </div>
+    )}
+    {editarPerfilOpen && (
+      <div className="modal-backdrop" onClick={() => !perfilGuardando && setEditarPerfilOpen(false)} style={{ zIndex: 160 }}>
+        <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="titulo-editar-perfil" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="modal-close" aria-label="Cerrar edición de datos" onClick={() => !perfilGuardando && setEditarPerfilOpen(false)}>×</button>
+          <div className="modal-header">
+            <h3 id="titulo-editar-perfil">Editar mis datos</h3>
+            <p>Actualizá tu nombre, correo y teléfono.</p>
+          </div>
+          {perfilCargando && <p role="status">Cargando tus datos...</p>}
+          {perfilCargado && (
+            <form className="modal-form client-profile-form" onSubmit={guardarPerfil}>
+              <label>
+                <span>Nombre</span>
+                <input type="text" value={perfilForm.nombre} onChange={(e) => setPerfilForm((prev) => ({ ...prev, nombre: e.target.value }))} minLength={3} maxLength={100} autoComplete="name" required />
+              </label>
+              <label>
+                <span>Correo electrónico</span>
+                <input type="email" value={perfilForm.email} onChange={(e) => setPerfilForm((prev) => ({ ...prev, email: e.target.value }))} maxLength={120} autoComplete="email" required />
+              </label>
+              <label>
+                <span>Teléfono</span>
+                <input type="tel" value={perfilForm.telefono} onChange={(e) => setPerfilForm((prev) => ({ ...prev, telefono: e.target.value }))} maxLength={50} autoComplete="tel" required />
+              </label>
+              {perfilMensaje && <p role="status" style={{ color: "var(--green)" }}>{perfilMensaje}</p>}
+              <button type="submit" className="primary-button" disabled={perfilGuardando}>
+                {perfilGuardando ? "Guardando..." : "Guardar cambios"}
+              </button>
+            </form>
+          )}
+          {perfilError && <p className="modal-error" role="alert">{perfilError}</p>}
+          {perfilError && !perfilCargado && !perfilCargando && (
+            <button type="button" className="modal-link-btn" onClick={() => void abrirEditarPerfil()}>Volver a intentar</button>
+          )}
         </section>
       </div>
     )}

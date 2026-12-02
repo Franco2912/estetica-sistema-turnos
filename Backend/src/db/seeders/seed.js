@@ -9,7 +9,7 @@ const CENTROS = [
         direccion: 'Av. Rivadavia 1234, Buenos Aires',
         telefono: '+5491122334455',
         email: 'contacto@bellavista.com',
-        banner_url: 'https://images.unsplash.com/photo-1560066984-138adab4c035',
+        banner_url: null,
         admin: {
             nombre: 'Admin Bella Vista',
             email: 'admin@bellavista.com'
@@ -32,7 +32,7 @@ const CENTROS = [
         direccion: 'Av. Santa Fe 2450, Buenos Aires',
         telefono: '+5491155667788',
         email: 'contacto@aurora.com',
-        banner_url: 'https://images.unsplash.com/photo-1560066984-138adab4c035',
+        banner_url: null,
         admin: {
             nombre: 'Admin Aurora',
             email: 'admin@aurora.com'

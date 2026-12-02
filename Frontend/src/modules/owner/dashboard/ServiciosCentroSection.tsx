@@ -1,11 +1,14 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../../../components/Icon";
+import { ServiceImage } from "../../../components/ServiceImage";
+import { serviceIconOptions } from "../../../constants/serviceIcons";
 import {
     adminCentroService,
     type ServicioCentro,
     type ServicioFormulario,
 } from "../../../services/admin-centro.service";
+import "./ServiciosCentroSection.css";
 
 interface ServiciosCentroSectionProps {
     token: string;
@@ -14,6 +17,7 @@ interface ServiciosCentroSectionProps {
 const formularioInicial: ServicioFormulario = {
     nombre: "",
     descripcion: "",
+    icono: null,
     precio: 0,
     duracion_minutos: 30,
 };
@@ -87,6 +91,7 @@ export const ServiciosCentroSection = ({
         setDatos({
             nombre: servicio.nombre,
             descripcion: servicio.descripcion ?? "",
+            icono: servicio.icono ?? null,
             precio: Number(servicio.precio),
             duracion_minutos: servicio.duracion_minutos,
         });
@@ -341,6 +346,36 @@ export const ServiciosCentroSection = ({
                             </label>
                         </div>
 
+                        <fieldset className="service-icon-picker">
+                            <legend>Ícono del servicio</legend>
+                            <div className="service-icon-options">
+                                {serviceIconOptions.map((option) => (
+                                    <label
+                                        className={`service-icon-option${datos.icono === option.value ? " selected" : ""}`}
+                                        key={option.label}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="icono"
+                                            value={option.value ?? ""}
+                                            checked={datos.icono === option.value}
+                                            onChange={() =>
+                                                setDatos((anterior) => ({
+                                                    ...anterior,
+                                                    icono: option.value,
+                                                }))
+                                            }
+                                        />
+                                        <ServiceImage
+                                            name={datos.nombre}
+                                            icono={option.value}
+                                        />
+                                        <span>{option.label}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+
                         <div className="form-footer">
                             <button
                                 type="button"
@@ -387,7 +422,11 @@ export const ServiciosCentroSection = ({
                             <tbody>
                                 {servicios.map((servicio) => (
                                     <tr key={servicio.id}>
-                                        <td>
+                                        <td className="service-name-cell">
+                                            <ServiceImage
+                                                name={servicio.nombre}
+                                                icono={servicio.icono}
+                                            />
                                             <strong>{servicio.nombre}</strong>
                                         </td>
 

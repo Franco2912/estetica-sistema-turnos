@@ -22,6 +22,10 @@ export const Servicio = sequelize.define('Servicio', {
         type: DataTypes.TEXT,
         allowNull: true
     },
+    icono: {
+        type: DataTypes.STRING(30),
+        allowNull: true
+    },
     precio: {
         type: DataTypes.DECIMAL(10, 2),
         allowNull: false

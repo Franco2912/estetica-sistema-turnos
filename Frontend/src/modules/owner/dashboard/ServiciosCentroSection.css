@@ -1,0 +1,66 @@
+.service-icon-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.service-icon-picker legend {
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.service-icon-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+}
+
+.admin-form .service-icon-option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.service-icon-option:hover,
+.service-icon-option.selected {
+  border-color: var(--coral);
+  background: var(--coral-soft);
+}
+
+.admin-form .service-icon-option input[type="radio"] {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--coral);
+}
+
+.service-icon-option:focus-within {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.service-icon-option .service-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.service-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
