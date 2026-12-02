@@ -8,6 +8,13 @@ import ProfesionalRepository from '../src/repositories/profesional.repository.js
 import ServicioRepository from '../src/repositories/servicio.repository.js';
 import { handleTelegramUpdate } from '../src/services/telegram.service.js';
 
+const telegramConfig = {
+    centroId: 2,
+    botToken: '12345:test_token',
+    webhookSecret: 'test_secret',
+    centroNombre: 'Centro Test'
+};
+
 test('el comando /start saluda sin pedir datos a una cuenta ya vinculada', async (t) => {
     const configKeys = [
         'TELEGRAM_BOT_TOKEN',
@@ -46,11 +53,15 @@ test('el comando /start saluda sin pedir datos a una cuenta ya vinculada', async
     }));
 
     let inboundUpdates = 0;
-    t.mock.method(TelegramInboundMessage, 'create', async () => ({
-        update: async () => {
-            inboundUpdates++;
-        }
-    }));
+    let inboundUpdateId;
+    t.mock.method(TelegramInboundMessage, 'create', async (values) => {
+        inboundUpdateId = values.update_id;
+        return {
+            update: async () => {
+                inboundUpdates++;
+            }
+        };
+    });
 
     const sentMessages = [];
     t.mock.method(globalThis, 'fetch', async (_url, options) => {
@@ -65,10 +76,12 @@ test('el comando /start saluda sin pedir datos a una cuenta ya vinculada', async
             chat: { id: 123, type: 'private' },
             text: '/start'
         }
-    });
+    }, telegramConfig);
 
     assert.equal(inboundUpdates, 2);
+    assert.equal(inboundUpdateId, '2:456');
     assert.equal(sentMessages.length, 1);
+    assert.match(sentMessages[0].text, /^📍 Centro Test\n\n/);
     assert.match(sentMessages[0].text, /¡Hola, Franco!/);
     assert.match(sentMessages[0].text, /Tu cuenta ya está vinculada/);
     assert.doesNotMatch(sentMessages[0].text, /proporcionar el servicio y el profesional/i);
@@ -147,10 +160,10 @@ test('Telegram responde con profesionales reales sin inferir un servicio del asi
             chat: { id: 123, type: 'private' },
             text: '¿Qué profesionales tiene disponibles?'
         }
-    });
+    }, telegramConfig);
 
     assert.equal(sentMessages.length, 1);
-    assert.match(sentMessages[0].text, /^Profesionales activos:/);
+    assert.match(sentMessages[0].text, /^📍 Centro Test\n\nProfesionales activos:/);
     assert.match(sentMessages[0].text, /Carla Giménez/);
     assert.doesNotMatch(sentMessages[0].text, /Profesionales activos para Masaje Feliz/);
 });
@@ -213,7 +226,7 @@ test('el reintento de un registro actualiza el enlace local pendiente', async (t
             chat: { id: 123, type: 'private' },
             text: '/start'
         }
-    });
+    }, telegramConfig);
 
     assert.equal(sentMessages.length, 1);
     assert.equal(
@@ -279,7 +292,7 @@ test('el reintento informa la URL inválida sin mantener el webhook en 500', asy
             chat: { id: 123, type: 'private' },
             text: '/start'
         }
-    });
+    }, telegramConfig);
 
     assert.equal(sentMessages.length, 1);
     assert.match(sentMessages[0].text, /HTTPS público/);

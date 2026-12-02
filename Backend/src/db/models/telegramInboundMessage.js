@@ -3,7 +3,7 @@ import { sequelize } from '../data/database.js';
 
 export const TelegramInboundMessage = sequelize.define('TelegramInboundMessage', {
     update_id: {
-        type: DataTypes.STRING(32),
+        type: DataTypes.STRING(64),
         primaryKey: true
     },
     centro_id: {
