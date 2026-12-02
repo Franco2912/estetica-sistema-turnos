@@ -50,7 +50,7 @@ El frontend no procesa pagos en línea. El funcionamiento de las operaciones req
 - React 19 y TypeScript
 - React Router 7
 - Vite 8
-- Tailwind CSS 4 y CSS propio
+- CSS propio
 
 ## Requisitos
 
