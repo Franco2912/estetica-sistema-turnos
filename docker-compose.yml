@@ -89,12 +89,10 @@ services:
     networks:
       - red-estetica
 
-  # 5. Túnel HTTPS opcional de ngrok al frontend.
+  # 5. Túnel HTTPS de ngrok al frontend.
   ngrok:
     image: ngrok/ngrok:latest
     restart: unless-stopped
-    profiles:
-      - tunnel
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     command:
@@ -110,7 +108,9 @@ services:
 
 volumes:
   postgres_data:
+    name: backend_postgres_data
   ollama_data:
+    name: backend_ollama_data
 
 networks:
   red-estetica:

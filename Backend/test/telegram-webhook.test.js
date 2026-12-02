@@ -5,6 +5,59 @@ import {
     isTelegramContactOwnedByUser,
     verifyTelegramSecret
 } from '../src/services/telegram-webhook.utils.js';
+import { getTelegramBotConfig } from '../src/services/telegram-config.utils.js';
+
+test('resuelve las credenciales del webhook por centro', (t) => {
+    const configKeys = [
+        'TELEGRAM_BOTS',
+        'TELEGRAM_BOT_TOKEN',
+        'TELEGRAM_WEBHOOK_SECRET',
+        'TELEGRAM_CENTRO_ID'
+    ];
+    const previousConfig = Object.fromEntries(
+        configKeys.map((key) => [key, process.env[key]])
+    );
+    process.env.TELEGRAM_BOTS = JSON.stringify([
+        { centroId: 1, botToken: '12345:first_bot', webhookSecret: 'secret_one' },
+        { centroId: 2, botToken: '67890:second_bot', webhookSecret: 'secret_two' }
+    ]);
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_WEBHOOK_SECRET;
+    delete process.env.TELEGRAM_CENTRO_ID;
+    t.after(() => {
+        for (const key of configKeys) {
+            if (previousConfig[key] === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = previousConfig[key];
+            }
+        }
+    });
+
+    assert.deepEqual(getTelegramBotConfig('2'), {
+        centroId: 2,
+        botToken: '67890:second_bot',
+        webhookSecret: 'secret_two'
+    });
+    assert.equal(getTelegramBotConfig('3'), null);
+    assert.equal(getTelegramBotConfig(), null);
+
+    process.env.TELEGRAM_BOTS = JSON.stringify([
+        { centroId: 1, botToken: '12345:first_bot', webhookSecret: 'secret_one' },
+        { centroId: 1, botToken: '67890:second_bot', webhookSecret: 'secret_two' }
+    ]);
+    assert.throws(() => getTelegramBotConfig('1'), /no puede repetir centroId/);
+
+    process.env.TELEGRAM_BOTS = '';
+    process.env.TELEGRAM_BOT_TOKEN = '12345:legacy_bot';
+    process.env.TELEGRAM_WEBHOOK_SECRET = 'legacy_secret';
+    process.env.TELEGRAM_CENTRO_ID = '3';
+    assert.deepEqual(getTelegramBotConfig(), {
+        centroId: 3,
+        botToken: '12345:legacy_bot',
+        webhookSecret: 'legacy_secret'
+    });
+});
 
 test('compara de forma segura el secreto del webhook', () => {
     assert.equal(verifyTelegramSecret('secret-123', 'secret-123'), true);

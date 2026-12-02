@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { Op, col, fn, where } from 'sequelize';
+import { getTelegramBotConfig } from './telegram-config.utils.js';
 import { Usuario } from '../db/models/usuario.js';
 import { TelegramConversation } from '../db/models/telegramConversation.js';
 import { TelegramInboundMessage } from '../db/models/telegramInboundMessage.js';
@@ -30,23 +31,6 @@ const CONTACT_REQUEST = {
 };
 const REMOVE_KEYBOARD = { remove_keyboard: true };
 
-const getConfig = () => {
-    const {
-        TELEGRAM_BOT_TOKEN: botToken,
-        TELEGRAM_WEBHOOK_SECRET: webhookSecret,
-        TELEGRAM_CENTRO_ID: centroIdValue
-    } = process.env;
-    const centroId = Number(centroIdValue);
-
-    if (!/^\d+:[A-Za-z0-9_-]+$/.test(botToken || '') ||
-        !webhookSecret || !/^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret) ||
-        !Number.isSafeInteger(centroId) || centroId <= 0) {
-        throw new Error('Falta configurar el token del bot, el secreto del webhook o el centro de Telegram.');
-    }
-
-    return { botToken, centroId };
-};
-
 const getNumberFromEnvironment = (name, defaultValue, min, max) => {
     const value = Number(process.env[name] || defaultValue);
     if (!Number.isSafeInteger(value) || value < min || value > max) {
@@ -55,12 +39,17 @@ const getNumberFromEnvironment = (name, defaultValue, min, max) => {
     return value;
 };
 
-const sendTelegramText = async (chatId, text, config = getConfig(), replyMarkup = null) => {
+const sendTelegramText = async (chatId, text, config, replyMarkup = null) => {
+    if (typeof config.centroNombre !== 'string' || !config.centroNombre.trim()) {
+        throw new Error('No se pudo determinar el nombre del centro para responder por Telegram.');
+    }
+    const prefix = `📍 ${config.centroNombre.trim()}\n\n`;
+    const maxChunkLength = 4096 - prefix.length;
     let remaining = text.trim();
     const chunks = [];
-    while (remaining.length > 4096) {
-        let splitAt = remaining.lastIndexOf(' ', 4096);
-        if (splitAt < 1) splitAt = 4096;
+    while (remaining.length > maxChunkLength) {
+        let splitAt = remaining.lastIndexOf(' ', maxChunkLength);
+        if (splitAt < 1) splitAt = maxChunkLength;
         chunks.push(remaining.slice(0, splitAt));
         remaining = remaining.slice(splitAt).trimStart();
     }
@@ -72,7 +61,7 @@ const sendTelegramText = async (chatId, text, config = getConfig(), replyMarkup 
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
                 chat_id: chatId,
-                text: chunk,
+                text: `${prefix}${chunk}`,
                 ...(index === 0 && replyMarkup ? { reply_markup: replyMarkup } : {})
             })
         });
@@ -425,10 +414,11 @@ const processMessage = async (message, centroId) => {
 };
 
 const processInboundMessage = async (message, centroId, config) => {
+    const inboundUpdateId = `${centroId}:${message.updateId}`;
     let inbound;
     try {
         inbound = await TelegramInboundMessage.create({
-            update_id: message.updateId,
+            update_id: inboundUpdateId,
             centro_id: centroId,
             telegram_id: message.userId,
             chat_id: message.chatId,
@@ -436,7 +426,7 @@ const processInboundMessage = async (message, centroId, config) => {
         });
     } catch (error) {
         if (error.name !== 'SequelizeUniqueConstraintError') throw error;
-        inbound = await TelegramInboundMessage.findByPk(message.updateId);
+        inbound = await TelegramInboundMessage.findByPk(inboundUpdateId);
         if (!inbound || inbound.estado !== 'respuesta_pendiente') return;
         let reply = inbound.respuesta;
         let replyMarkup;
@@ -486,9 +476,11 @@ const processInboundMessage = async (message, centroId, config) => {
     await inbound.update({ estado: 'procesado' });
 };
 
-export const handleTelegramUpdate = async (update) => {
+export const handleTelegramUpdate = async (update, config = getTelegramBotConfig()) => {
     const message = extractTelegramMessage(update);
     if (!message) return;
-    const config = getConfig();
+    if (!config) {
+        throw new Error('No se encontró la configuración del bot de Telegram.');
+    }
     await processInboundMessage(message, config.centroId, config);
 };
