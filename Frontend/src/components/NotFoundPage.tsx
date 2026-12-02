@@ -7,7 +7,7 @@ import "./NotFoundPage.css";
 export const NotFoundPage = ({ centro = false }: { centro?: boolean }) => (
   <div className="not-found-page">
     <header className="topbar">
-      <Link to="/" aria-label="Agendia, ir al inicio"><Brand /></Link>
+      <Link to={centro ? "/buscar/centros" : "/"} aria-label="Agendia, ir al inicio"><Brand /></Link>
       <ThemeToggle />
     </header>
     <main className="not-found-content">
@@ -20,7 +20,7 @@ export const NotFoundPage = ({ centro = false }: { centro?: boolean }) => (
             ? "El centro que buscás no existe o no está disponible. Podés buscar otro desde el inicio."
             : "La dirección puede haber cambiado o la página ya no estar disponible."}
         </p>
-        <Link to="/" className="primary-button not-found-home">
+        <Link to={centro ? "/buscar/centros" : "/"} className="primary-button not-found-home">
           <Icon name="home" size={18} /> Volver al inicio
         </Link>
       </section>

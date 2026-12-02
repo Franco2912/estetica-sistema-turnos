@@ -44,6 +44,7 @@ export const AppRoutes = () => {
     <Routes>
       {/* Página principal de Agendia */}
       <Route path="/" element={<AgendiaHomePage />} />
+      <Route path="/buscar/centros" element={<AgendiaHomePage usuario />} />
       <Route path="/registro-telegram" element={<TelegramRegistrationPage />} />
 
       {/* Login administrativo de cada centro */}

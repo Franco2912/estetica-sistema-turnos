@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
         '/uploads': { target: proxyTarget, changeOrigin: true },
         '/webhooks/telegram': { target: proxyTarget, changeOrigin: true },
       },
+      middlewareMode: false,
     },
   }
 })

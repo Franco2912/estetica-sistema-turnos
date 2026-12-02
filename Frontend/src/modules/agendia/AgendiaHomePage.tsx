@@ -1,13 +1,13 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Brand } from "../../components/Brand";
 import { ThemeToggle } from "../../components/Theme";
 import { TelegramAssistantLink } from "../../components/TelegramAssistantLink";
 import { centrosService, type CentroPublico, } from "../../services/centros.service";
 
 
-export const AgendiaHomePage = () => {
+export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
     const navigate = useNavigate();
 
     const [busqueda, setBusqueda] = useState("");
@@ -69,7 +69,7 @@ export const AgendiaHomePage = () => {
 
     const ingresarAlCentro = (slug: string) => {
         navigate(
-            `/centros/${encodeURIComponent(slug)}/admin/login`
+            usuario ? `/${encodeURIComponent(slug)}` : `/centros/${encodeURIComponent(slug)}/admin/login`
         );
     };
 
@@ -81,10 +81,12 @@ export const AgendiaHomePage = () => {
             }}
         >
             <header className="topbar">
-                <Brand />
-                <span style={{ color: "var(--muted)", fontSize: 13 }}>
-                    Plataforma de gestión de turnos
-                </span>
+                <div className="home-brand">
+                    <Link to={usuario ? "/buscar/centros" : "/"} aria-label="Agendia, elegir centro">
+                        <Brand />
+                    </Link>
+                    <span>Plataforma de gestión de turnos</span>
+                </div>
                 <ThemeToggle />
             </header>
 
@@ -112,9 +114,9 @@ export const AgendiaHomePage = () => {
                         marginBottom: 48,
                     }}
                 >
-                    Administrá tu negocio de manera simple.
-                    Organizá tus turnos, servicios y profesionales
-                    desde un solo lugar.
+                    {usuario
+                        ? "Encontrá tu centro y reservá tu próximo turno de manera simple."
+                        : "Administrá tu negocio de manera simple. Organizá tus turnos, servicios y profesionales desde un solo lugar."}
                 </p>
 
                 <div
@@ -138,8 +140,9 @@ export const AgendiaHomePage = () => {
                             marginBottom: 25,
                         }}
                     >
-                        Buscá el nombre de tu negocio para acceder
-                        a su panel de administración.
+                        {usuario
+                            ? "Buscá el nombre del centro donde querés sacar turno."
+                            : "Buscá el nombre de tu negocio para acceder a su panel de administración."}
                     </p>
 
 

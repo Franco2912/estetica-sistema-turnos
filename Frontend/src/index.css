@@ -1119,8 +1119,26 @@ footer {
   height: 100vh;
 }
 
-.sidebar>.brand {
+.sidebar>.sidebar-brand {
   margin: 0 12px 25px;
+}
+
+.sidebar-brand-wrapper {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 25px;
+}
+
+.sidebar-brand-wrapper .sidebar-brand {
+  margin: 0 12px 8px;
+}
+
+.sidebar-brand-label {
+  display: block;
+  margin: 0 12px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.3;
 }
 
 .center-switch {
@@ -2652,7 +2670,11 @@ main:has(#buscar-centro)>.topbar {
   -webkit-backdrop-filter: blur(16px);
 }
 
-main:has(#buscar-centro)>.topbar>span {
+.home-brand span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: .01em;
 }
@@ -2786,10 +2808,8 @@ main:has(#buscar-centro)>section>div button[type="button"]>span:last-child {
     padding: 14px 20px;
   }
 
-  main:has(#buscar-centro)>.topbar>span {
-    max-width: 135px;
-    font-size: 11px !important;
-    text-align: right;
+  .home-brand span {
+    font-size: 11px;
   }
 
   main:has(#buscar-centro)>section {
@@ -2934,7 +2954,6 @@ main:has(#buscar-centro)>section>div button[type="button"]>span:last-child {
 
 @media (max-width: 440px) {
   .brand-logo { width: 125px; }
-  main:has(#buscar-centro) > .topbar > span { display: none; }
   .topbar-account { gap: 4px; }
   .topbar-login-btn { padding: 9px; }
 }

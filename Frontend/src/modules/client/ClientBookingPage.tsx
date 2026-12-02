@@ -393,7 +393,7 @@ export const ClientBookingPage = () => {
         logoUrl={centro.icono_url ? new URL(centro.icono_url, API_ORIGEN).href : undefined}
       />
       <div className="topbar-account">
-        <Link to="/" className="client-home-link">Elegir centro</Link>
+        <Link to="/buscar/centros" className="client-home-link">Elegir centro</Link>
         <ThemeToggle />
         {clientUser ? <div className="user-menu-wrapper">
           <button type="button" className="user-menu" onClick={() => setMenuOpen(!menuOpen)}>
@@ -445,7 +445,7 @@ export const ClientBookingPage = () => {
         </aside></div>
       </section>
     </main>
-    <footer><div className="footer-powered"><small>Reservas con</small><Link to="/" aria-label="Agendia, elegir centro"><Brand/></Link></div><span>{centro.direccion || ""}</span><span>© 2026 {centro.nombre}</span></footer>
+    <footer><div className="footer-powered"><small>Reservas con</small><Link to="/buscar/centros" aria-label="Agendia, elegir centro"><Brand/></Link></div><span>{centro.direccion || ""}</span><span>© 2026 {centro.nombre}</span></footer>
     <TelegramAssistantLink />
     {misTurnosOpen && (
       <div className="modal-backdrop" onClick={() => setMisTurnosOpen(false)} style={{ zIndex: 160 }}>

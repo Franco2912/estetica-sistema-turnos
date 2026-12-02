@@ -9,7 +9,7 @@ Aplicación web de Agendia para clientes, administradores de centros y superadmi
 
 ### Clientes
 
-- Buscar centros por nombre y acceder a su página pública mediante un slug.
+- Buscar centros por nombre en `/buscar/centros` y acceder a su página pública mediante un slug.
 - Consultar los datos del centro y su catálogo de servicios.
 - Elegir un servicio, un profesional habilitado y un horario disponible.
 - Registrarse o iniciar sesión en el centro y crear una reserva.
@@ -18,6 +18,7 @@ Aplicación web de Agendia para clientes, administradores de centros y superadmi
 
 ### Administrador de centro
 
+- Buscar centros desde `/` para acceder a su administración.
 - Consultar un resumen de la operación y la agenda del centro.
 - Crear y mantener servicios, incluidos precio, duración y estado activo.
 - Crear y mantener profesionales, asignarles servicios y configurar sus disponibilidades semanales.

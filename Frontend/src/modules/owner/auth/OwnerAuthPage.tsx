@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Brand } from "../../../components/Brand";
 import { ThemeToggle } from "../../../components/Theme";
@@ -77,7 +77,7 @@ export const OwnerAuthPage = ({ enter }: OwnerAuthPageProps) => {
     <main className="login-page">
       <section className="login-visual">
         <div className="login-brand">
-          <Brand />
+          <Link to="/" aria-label="Agendia, elegir centro"><Brand /></Link>
         </div>
 
         <div className="login-quote">
@@ -101,7 +101,7 @@ export const OwnerAuthPage = ({ enter }: OwnerAuthPageProps) => {
 
       <section className="login-form-wrap">
         <header className="login-header">
-          <span className="mobile-brand"><Brand /></span>
+          <span className="mobile-brand"><Link to="/" aria-label="Agendia, elegir centro"><Brand /></Link></span>
           <ThemeToggle />
         </header>
 

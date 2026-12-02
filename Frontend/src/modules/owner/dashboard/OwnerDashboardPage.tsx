@@ -1,5 +1,6 @@
 // src/modules/owner/OwnerDashboardPage.tsx
 import { useEffect, useState, useRef, FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Brand } from "../../../components/Brand";
 import { ThemeToggle } from "../../../components/Theme";
 import { Icon, IconName } from "../../../components/Icon";
@@ -730,7 +731,12 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
         >
           <span aria-hidden="true">×</span>
         </button>
-        <Brand />
+        <div className="sidebar-brand-wrapper">
+          <Link to="/" className="sidebar-brand" aria-label="Agendia, elegir centro">
+            <Brand />
+          </Link>
+          <span className="sidebar-brand-label">Plataforma de gestión de turnos</span>
+        </div>
 
         {/* Tarjeta del centro activo con desplegable hacia "Mi centro" */}
         <div className="center-switch-wrapper">
