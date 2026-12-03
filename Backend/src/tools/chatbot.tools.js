@@ -16,6 +16,7 @@ import {
     listarTurnosDeCliente,
     reprogramarTurnoDeCliente
 } from '../services/turnos-cliente.service.js';
+import { normalizarTexto } from '../utils/text.utils.js';
 
 const integerParameter = (description) => ({
     type: 'integer',
@@ -194,9 +195,6 @@ const normalizarId = (id) => {
     const numero = Number(id);
     return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
 };
-
-const normalizarTexto = (texto) =>
-    texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const obtenerFechaConsulta = (mensaje) => {
     const texto = normalizarTexto(mensaje);

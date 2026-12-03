@@ -108,7 +108,7 @@ services:
 
 volumes:
   postgres_data:
-    name: backend_postgres_data
+    name: estetica-sistema-turnos_postgres_data
   ollama_data:
     name: backend_ollama_data
 

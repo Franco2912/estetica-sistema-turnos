@@ -47,6 +47,22 @@ test('CT-CENTRO-01 GET /api/centros/publico/buscar', async (t) => {
     assert.deepEqual(body.data, [{ nombre: 'Centro de prueba', slug: 'centro-prueba' }]);
 });
 
+test('CT-CENTRO-18 GET /api/centros/publico/buscar ignora tildes', async (t) => {
+    t.mock.method(centroRepository, 'obtenerTodos', async () => [
+        { nombre: 'Centro de estética', slug: 'centro-estetica', activo: true }
+    ]);
+
+    const response = await fetch(
+        `${baseUrl}/api/centros/publico/buscar?nombre=ESTETICA`
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.data, [
+        { nombre: 'Centro de estética', slug: 'centro-estetica' }
+    ]);
+});
+
 // CT-CENTRO-02: obtiene los datos públicos de un centro identificado por slug.
 test('CT-CENTRO-02 GET /api/centros/publico/:slug', async (t) => {
     t.mock.method(centroRepository, 'obtenerPorSlug', async () => centroFixture);

@@ -495,6 +495,16 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     };
   };
 
+  const obtenerTurnosVisibles = (
+    turnos: TurnoAPI[],
+    mapaDuraciones: Record<number, number>,
+    fechaActual = todayISO,
+  ) =>
+    turnos
+      .filter(esTurnoActivo)
+      .map((turno) => convertirTurno(turno, mapaDuraciones))
+      .filter((turno) => turno.date >= fechaActual);
+
   // Evita que una respuesta anterior pise una actualización más reciente.
   const versionTurnos = useRef(0);
   const consultaEnCurso = useRef(false);
@@ -503,7 +513,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     const version = ++versionTurnos.current;
     const respuesta = await apiRequest<RespuestaTurnos>("/turnos", { method: "GET", token: tokenAdminCentro });
     const lista = normalizarTurnos(respuesta);
-    const visibles = lista.filter(esTurnoActivo).map((turno) => convertirTurno(turno, duracionesRef.current));
+    const visibles = obtenerTurnosVisibles(lista, duracionesRef.current, getTodayISO());
     if (version !== versionTurnos.current) return;
     setTurnosOriginales(lista);
     setAppointments(visibles);
@@ -590,12 +600,12 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   // Recalcula estados por hora y cambio de día sin esperar a una nueva petición.
   useEffect(() => {
     if (turnosOriginales.length === 0) return;
-    setAppointments(
-      turnosOriginales
-        .filter(esTurnoActivo)
-        .map((turno) => convertirTurno(turno, duracionesPorServicio))
-    );
-  }, [turnosOriginales, duracionesPorServicio]);
+    setAppointments(obtenerTurnosVisibles(turnosOriginales, duracionesPorServicio));
+  }, [turnosOriginales, duracionesPorServicio, todayISO]);
+
+  useEffect(() => {
+    if (selectedDate < todayISO) setSelectedDate(todayISO);
+  }, [selectedDate, todayISO]);
 
   useEffect(() => {
     const intervalo = window.setInterval(() => {
@@ -952,6 +962,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                       className="cal-nav-btn"
                       onClick={() => setSelectedDate((d) => shiftDateISO(d, -1))}
                       title="Día anterior"
+                      disabled={selectedDate <= todayISO}
                     >
                       <Icon name="chevron" size={16} />
                     </button>
@@ -1003,6 +1014,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                       type="date"
                       className="cal-date-picker"
                       value={selectedDate}
+                      min={todayISO}
                       onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
                       aria-label="Elegir fecha"
                     />

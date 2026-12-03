@@ -2,6 +2,7 @@ import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { guardarBanner, guardarIconoCentro } from '../services/banner.service.js';
 import centroRepository from '../repositories/centro.repository.js';
+import { normalizarTexto } from '../utils/text.utils.js';
 
 
 export const obtenerTodosLosCentros = async (req, res) => {
@@ -22,7 +23,7 @@ export const buscarCentrosPublicos = async (req, res) => {
             });
         }
 
-        const busqueda = nombre.trim().toLowerCase();
+        const busqueda = normalizarTexto(nombre.trim());
 
         // Reutilizar el repositorio existente.
         const centros = await centroRepository.obtenerTodos();
@@ -32,7 +33,7 @@ export const buscarCentrosPublicos = async (req, res) => {
         const resultados = centros
             .filter(centro =>
                 centro.activo &&
-                centro.nombre.toLowerCase().includes(busqueda)
+                normalizarTexto(centro.nombre).includes(busqueda)
             )
             .map(centro => ({
                 nombre: centro.nombre,
