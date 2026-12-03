@@ -57,13 +57,13 @@ pnpm dev
 | Rol | Email | Contraseña | URL |
 |-----|-------|-----------|-----|
 | Admin | `admin@bellavista.com` | `Password123*` | `/admin` |
-| Usuario | `ana.perez@example.com` | `Password123*` | `/buscar/centros` |
+| Usuario | `ana.perez@example.com` | `Password123*` | `/:slug` (enlace del centro) |
 | Superadmin | `superadmin@sistema.com` | `Password123*` | `/admin` |
 
 ### 2. Funcionalidades Básicas
 
 **Como Usuario (Cliente):**
-- 🔍 Busca un centro en `/buscar/centros`
+- 🔗 Abre el enlace `/:slug` proporcionado por el centro
 - 📅 Selecciona un servicio y profesional
 - 📝 Elige un horario disponible
 - 📌 Crea tu turno
@@ -157,7 +157,7 @@ Abre en navegador: `http://localhost:5173`
 | Problema | Solución |
 |----------|----------|
 | **"Cannot connect to database"** | Verifica que PostgreSQL esté corriendo: `docker compose ps` |
-| **"Cannot GET /buscar/centros"** | Reinicia Vite: `pnpm dev` en Frontend |
+| **"Cannot GET /:slug"** | Verifica el enlace del centro y reinicia Vite: `pnpm dev` en Frontend |
 | **"CORS Error"** | Verifica proxy en `vite.config.ts` |
 | **"Token inválido"** | Vuelve a hacer login |
 | **Puerto 5173 ocupado** | Cambia puerto: `pnpm dev -- --port 5174` |

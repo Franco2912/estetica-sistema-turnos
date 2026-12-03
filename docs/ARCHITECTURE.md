@@ -12,7 +12,7 @@ Documento que describe la arquitectura general del sistema, componentes, capas y
 │  │              Frontend (React + TypeScript)              │  │
 │  │  ┌────────────────────────────────────────────────────┐ │  │
 │  │  │  Módulos de Negocio                                 │ │  │
-│  │  │  ├── Agendia (Búsqueda de centros)                 │ │  │
+│  │  │  ├── Agendia (Búsqueda para administradores)       │ │  │
 │  │  │  ├── Client (Reserva de turnos)                    │ │  │
 │  │  │  ├── Owner (Admin de centro)                       │ │  │
 │  │  │  ├── SuperAdmin (Administración global)            │ │  │
@@ -101,8 +101,8 @@ Servicios Externos (Opcionales):
 
 | Módulo | Ruta | Responsabilidad |
 |--------|------|-----------------|
-| **Agendia** | `/` | Búsqueda de centros públicos |
-| **Client** | `/buscar/centros`, `/centros/:slug` | Reserva de turnos, consulta de turnos propios |
+| **Agendia** | `/` | Búsqueda de centros para administración |
+| **Client** | `/:slug` | Reserva de turnos, consulta de turnos propios |
 | **Owner** | `/admin` | Panel de administración de centro |
 | **SuperAdmin** | `/admin` | Gestión global de centros y usuarios |
 | **Telegram** | `/registro-telegram` | Finalización de registro por Telegram |
@@ -252,49 +252,28 @@ Turno
 
 ## 🔄 Flujos de Datos Principales
 
-### Flujo 1: Búsqueda y Reserva de Turno (Cliente)
+### Flujo 1: Reserva de Turno (Cliente)
 
 ```
-1. Cliente abre http://localhost:5173/buscar/centros
+1. Cliente abre el enlace del centro: http://localhost:5173/:slug
    ↓
-2. Frontend: BuscarCentros.tsx → useEffect fetcha GET /api/centros
+2. Frontend: ClientBookingPage consulta GET /api/centros/publico/:slug
+   y GET /api/centros/publico/:slug/servicios
    ↓
-3. Backend: router.get('/centros') → CentroController.listar()
+3. Cliente selecciona un servicio → GET /api/centros/publico/:slug/profesionales
    ↓
-4. CentroController: Llama a CentroService.listarPublicos()
+4. Cliente selecciona un profesional y una fecha → GET /api/centros/publico/:slug/horarios-disponibles
    ↓
-5. CentroService: Consulta Centro.findAll({ where: { estado: 'activo' } })
+5. Frontend: Muestra horarios disponibles
    ↓
-6. ORM (Sequelize): Genera SELECT y ejecuta en PostgreSQL
+6. Cliente selecciona horario, inicia sesión y confirma → POST /api/turnos
    ↓
-7. PostgreSQL: Retorna lista de centros
-   ↓
-8. Response viaja de vuelta: PostgreSQL → Sequelize → Service → Controller → HTTP → Frontend
-   ↓
-9. Frontend: React actualiza estado, renderiza lista de centros
-   ↓
-10. Cliente hace click en un centro
-   ↓
-11. Frontend: Navega a /centros/:slug → Fetcha GET /api/centros/:slug
-    [Repite pasos similares para obtener detalles del centro, servicios, profesionales]
-    ↓
-12. Cliente selecciona servicio → Fetcha GET /api/disponibilidad
-   ↓
-13. Backend: HorarioService.calcularDisponibilidad()
-    - Obtiene horarios del profesional
-    - Consulta turnos existentes
-    - Filtra horarios disponibles
-   ↓
-14. Frontend: Muestra horarios disponibles
-   ↓
-15. Cliente selecciona horario y confirma → POST /api/turnos
-   ↓
-16. Backend: TurnoService.crearTurno()
+7. Backend: TurnoService.crearTurno()
     - Valida disponibilidad
     - Crea registro en BD
     - Envía email de confirmación (opcional)
    ↓
-17. Frontend: Muestra confirmación
+8. Frontend: Muestra confirmación
 ```
 
 ### Flujo 2: Login y Autenticación

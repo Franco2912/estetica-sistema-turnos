@@ -7,7 +7,7 @@ import { TelegramAssistantLink } from "../../components/TelegramAssistantLink";
 import { centrosService, type CentroPublico, } from "../../services/centros.service";
 
 
-export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
+export const AgendiaHomePage = () => {
     const navigate = useNavigate();
 
     const [busqueda, setBusqueda] = useState("");
@@ -68,9 +68,7 @@ export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
 
 
     const ingresarAlCentro = (slug: string) => {
-        navigate(
-            usuario ? `/${encodeURIComponent(slug)}` : `/centros/${encodeURIComponent(slug)}/admin/login`
-        );
+        navigate(`/centros/${encodeURIComponent(slug)}/admin/login`);
     };
 
     return (
@@ -82,7 +80,7 @@ export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
         >
             <header className="topbar">
                 <div className="home-brand">
-                    <Link to={usuario ? "/buscar/centros" : "/"} aria-label="Agendia, elegir centro">
+                    <Link to="/" aria-label="Agendia, elegir centro">
                         <Brand />
                     </Link>
                     <span>Plataforma de gestión de turnos</span>
@@ -114,9 +112,7 @@ export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
                         marginBottom: 48,
                     }}
                 >
-                    {usuario
-                        ? "Encontrá tu centro y reservá tu próximo turno de manera simple."
-                        : "Administrá tu negocio de manera simple. Organizá tus turnos, servicios y profesionales desde un solo lugar."}
+                    Administrá tu negocio de manera simple. Organizá tus turnos, servicios y profesionales desde un solo lugar.
                 </p>
 
                 <div
@@ -140,9 +136,7 @@ export const AgendiaHomePage = ({ usuario = false }: { usuario?: boolean }) => {
                             marginBottom: 25,
                         }}
                     >
-                        {usuario
-                            ? "Buscá el nombre del centro donde querés sacar turno."
-                            : "Buscá el nombre de tu negocio para acceder a su panel de administración."}
+                        Buscá el nombre de tu negocio para acceder a su panel de administración.
                     </p>
 
 

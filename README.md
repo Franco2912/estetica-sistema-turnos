@@ -1,6 +1,6 @@
 # 🏥 Agendia — Plataforma de Gestión de Turnos
 
-Plataforma web completa para la gestión de turnos en centros de estética. Permite a clientes buscar centros, reservar turnos y a administradores gestionar su operación completa.
+Plataforma web completa para la gestión de turnos en centros de estética. Permite a clientes acceder al enlace de su centro y reservar turnos, y a administradores gestionar su operación completa.
 
 ## 📁 Estructura del Proyecto
 
@@ -163,7 +163,7 @@ Consulta [Backend/README.md](./Backend/README.md) para configuración detallada.
 | Superadmin | `superadmin@sistema.com` | `Password123*` | `/admin` |
 | Admin Centro | `admin@bellavista.com` | `Password123*` | `/admin` |
 | Admin Centro | `admin@aurora.com` | `Password123*` | `/admin` |
-| Cliente | `ana.perez@example.com` | `Password123*` | `/buscar/centros` |
+| Cliente | `ana.perez@example.com` | `Password123*` | `/:slug` (enlace del centro) |
 
 > ⚠️ Credenciales de desarrollo únicamente. Cambiar en producción.
 
@@ -173,9 +173,8 @@ Consulta [Backend/README.md](./Backend/README.md) para configuración detallada.
 
 | Ruta | Descripción |
 |------|------------|
-| `/` | Home - Búsqueda de centros o panel según rol |
-| `/buscar/centros` | Búsqueda de centros públicos |
-| `/centros/:slug` | Página pública de un centro |
+| `/` | Búsqueda de centros para administradores |
+| `/:slug` | Página pública de un centro para clientes |
 | `/admin` | Panel de administración |
 | `/mis-turnos` | Consulta de turnos propios (cliente) |
 | `/registro` | Registro de cliente nuevo |

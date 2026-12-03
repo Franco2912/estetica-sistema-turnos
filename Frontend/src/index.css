@@ -2884,18 +2884,6 @@ main:has(#buscar-centro)>section>div button[type="button"]>span:last-child {
   outline-offset: 3px;
 }
 
-.client-home-link {
-  color: var(--coral-dark);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.client-home-link:hover {
-  text-decoration: underline;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .telegram-assistant-link { transition: none; }
 }

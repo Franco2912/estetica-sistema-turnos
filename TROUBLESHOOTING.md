@@ -45,18 +45,18 @@ pnpm install
 
 ---
 
-### "Cannot GET /buscar/centros" — Ruta no encontrada
+### "Cannot GET /:slug" — Ruta del centro no encontrada
 
-**Síntoma:** Accedes a `http://localhost:5173/buscar/centros` y ves error 404.
+**Síntoma:** Accedes al enlace directo de un centro y ves error 404.
 
 **Causa:** Vite está serviendo el index.html pero React Router no reconoce la ruta.
 
 **Solución:**
 
-1. **Verifica que React Router esté configurado correctamente** en `src/App.tsx`
-2. **Asegúrate que la ruta esté definida:**
+1. **Verifica el enlace** proporcionado por el centro y que React Router esté configurado correctamente.
+2. **Asegúrate que la ruta esté definida** en `Frontend/src/routes/AppRoutes.tsx`:
    ```typescript
-   <Route path="/buscar/centros" element={<BuscarCentros />} />
+   <Route path="/:businessSlug" element={<ClientBookingPage />} />
    ```
 3. **Verifica el orden de rutas** — Las rutas más específicas deben ir primero
 4. **Reinicia el servidor de desarrollo:**
