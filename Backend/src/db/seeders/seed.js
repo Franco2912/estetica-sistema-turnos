@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { sequelize, Centro, Profesional, Servicio, Usuario } from '../models/index.js';
+import { sequelize, Centro, Disponibilidad, Profesional, Servicio, Usuario } from '../models/index.js';
 import { inicializarAsociaciones } from '../models/asociaciones.js';
 
 const CENTROS = [
@@ -22,8 +22,20 @@ const CENTROS = [
             { nombre: 'Masaje relajante', descripcion: 'Masaje corporal relajante.', precio: 20000, duracion_minutos: 60 }
         ],
         profesionales: [
-            { nombre: 'Lucía', apellido: 'Fernández', especialidad: 'Cosmetología', email: 'lucia.fernandez@bellavista.com' },
-            { nombre: 'Camila', apellido: 'Rodríguez', especialidad: 'Estética integral', email: 'camila.rodriguez@bellavista.com' }
+            {
+                nombre: 'Lucía',
+                apellido: 'Fernández',
+                especialidad: 'Cosmetología',
+                email: 'lucia.fernandez@bellavista.com',
+                disponibilidades: [{ dia_semana: 'LUNES', hora_inicio: '09:00:00', hora_fin: '17:00:00' }]
+            },
+            {
+                nombre: 'Camila',
+                apellido: 'Rodríguez',
+                especialidad: 'Estética integral',
+                email: 'camila.rodriguez@bellavista.com',
+                disponibilidades: [{ dia_semana: 'MARTES', hora_inicio: '10:00:00', hora_fin: '18:00:00' }]
+            }
         ]
     },
     {
@@ -45,8 +57,20 @@ const CENTROS = [
             { nombre: 'Masaje relajante', descripcion: 'Masaje corporal relajante.', precio: 21000, duracion_minutos: 60 }
         ],
         profesionales: [
-            { nombre: 'Mariana', apellido: 'López', especialidad: 'Cosmetología', email: 'mariana.lopez@aurora.com' },
-            { nombre: 'Sofía', apellido: 'Martínez', especialidad: 'Estética integral', email: 'sofia.martinez@aurora.com' }
+            {
+                nombre: 'Mariana',
+                apellido: 'López',
+                especialidad: 'Cosmetología',
+                email: 'mariana.lopez@aurora.com',
+                disponibilidades: [{ dia_semana: 'LUNES', hora_inicio: '09:00:00', hora_fin: '17:00:00' }]
+            },
+            {
+                nombre: 'Sofía',
+                apellido: 'Martínez',
+                especialidad: 'Estética integral',
+                email: 'sofia.martinez@aurora.com',
+                disponibilidades: [{ dia_semana: 'MARTES', hora_inicio: '10:00:00', hora_fin: '18:00:00' }]
+            }
         ]
     }
 ];
@@ -70,7 +94,8 @@ const ejecutarSeed = async () => {
         const passwordHash = await bcrypt.hash(password, 10);
         const reporte = {
             centros: [],
-            clientes: []
+            clientes: [],
+            disponibilidadesNuevas: 0
         };
 
         await sequelize.transaction(async (transaction) => {
@@ -141,6 +166,23 @@ const ejecutarSeed = async () => {
                         transaction
                     });
                     await profesional.addServicios(servicios, { transaction });
+
+                    for (const disponibilidadDefinida of definicionProfesional.disponibilidades) {
+                        const [, creada] = await Disponibilidad.findOrCreate({
+                            where: {
+                                centro_id: centro.id,
+                                profesional_id: profesional.id,
+                                ...disponibilidadDefinida
+                            },
+                            defaults: {
+                                centro_id: centro.id,
+                                profesional_id: profesional.id,
+                                ...disponibilidadDefinida
+                            },
+                            transaction
+                        });
+                        if (creada) reporte.disponibilidadesNuevas += 1;
+                    }
                 }
 
                 reporte.centros.push({
@@ -183,6 +225,7 @@ const ejecutarSeed = async () => {
             console.log(`Admin: ${admin.email}`);
         }
         console.log(`Clientes: ${reporte.clientes.map(({ cliente }) => cliente.email).join(', ')}`);
+        console.log(`Disponibilidades nuevas: ${reporte.disponibilidadesNuevas}`);
         console.log(`Superadmin: ${reporte.superadmin.email}`);
         console.log(process.env.SEED_PASSWORD
             ? 'Se aplicó la contraseña configurada en SEED_PASSWORD.'

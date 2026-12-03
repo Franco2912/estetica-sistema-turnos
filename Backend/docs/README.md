@@ -106,7 +106,7 @@ El reporte del runner muestra la cantidad de pruebas ejecutadas, aprobadas y fal
 
 Los casos de los endpoints están separados en `auth.test.js`, `centro.test.js`, `disponibilidad.test.js`, `profesional.test.js`, `servicio.test.js`, `turno.test.js` y `usuario.test.js`. Cada caso incluye un identificador y un comentario con su objetivo. La suite combina pruebas HTTP de las rutas con persistencia y correo simulados, además de pruebas unitarias para el cálculo de horarios.
 
-La última ejecución completa obtuvo **94 casos ejecutados, 94 aprobados y 0 fallidos**. Estas pruebas verifican rutas y respuestas, pero no miden cobertura de líneas/ramas ni validan la persistencia contra PostgreSQL real.
+La última ejecución completa obtuvo **95 casos ejecutados, 95 aprobados y 0 fallidos**. Estas pruebas verifican rutas y respuestas, pero no miden cobertura de líneas/ramas ni validan la persistencia contra PostgreSQL real.
 
 ### Estrategia para ampliar la cobertura
 
@@ -198,6 +198,8 @@ docker-compose exec backend npm run seed
 
 Este script utiliza `findOrCreate` e inserta los datos iniciales de forma idempotente:
 - Dos centros de estética, cada uno con cinco servicios y dos profesionales asociados a esos servicios.
+- Cuatro disponibilidades: el primer profesional de cada centro atiende los lunes
+  de 09:00 a 17:00 y el segundo, los martes de 10:00 a 18:00.
 - Cinco usuarios cliente distribuidos entre los dos centros.
 - Un usuario **Admin de Centro** por centro y un **Superadmin**.
 
@@ -248,25 +250,53 @@ Puedes importar el archivo YAML en [Swagger Editor](https://editor.swagger.io/) 
 
 ## Telegram Bot
 
-El backend recibe actualizaciones en `POST /webhooks/telegram` y valida el
-encabezado `X-Telegram-Bot-Api-Secret-Token`. El endpoint solo procesa chats
-privados y no requiere JWT. Cada instancia del backend vincula el bot a un
-centro mediante `TELEGRAM_CENTRO_ID`.
+El backend recibe actualizaciones en `POST /webhooks/telegram/:centroId` y valida
+el encabezado `X-Telegram-Bot-Api-Secret-Token`. El endpoint solo procesa chats
+privados y no requiere JWT. Un backend compartido puede atender un bot distinto
+por centro: el centro de la URL selecciona las credenciales y los datos usados
+para procesar el mensaje. Cada respuesta del bot comienza con el nombre del
+centro.
 
 ### Configuración inicial
 
-1. Crea un bot con **@BotFather** y guarda su token como `TELEGRAM_BOT_TOKEN`.
-2. Configura `TELEGRAM_WEBHOOK_SECRET` con un valor aleatorio de 1 a 256
-   caracteres que use solo letras, números, guion y guion bajo. Define también
-   `TELEGRAM_CENTRO_ID` con el ID de un centro existente y
-   `TELEGRAM_REGISTRATION_URL` con la URL HTTPS pública del frontend terminada
-   en `/registro-telegram`. No puede ser `localhost` porque Telegram no puede
-   abrir servicios locales. El formulario y el webhook pueden compartir un
+1. Crea un bot por centro desde Telegram:
+
+   - Abre el chat con **@BotFather**, envía `/newbot` y sigue las instrucciones
+     para elegir el nombre visible y un nombre de usuario único que termine en
+     `bot`.
+   - Copia el token que entrega BotFather y mantenlo privado. Repite el proceso
+     para cada centro; cada bot debe tener su propio token.
+   - Consulta los IDs de los centros desde la raíz del proyecto:
+
+     ```powershell
+     docker compose exec postgres psql -U root -d turnos_multinegocio -c "SELECT id, nombre, activo FROM centros ORDER BY id;"
+     ```
+
+   En `Backend/.env`, configura `TELEGRAM_BOTS` como un arreglo JSON en una
+   sola línea. Cada objeto relaciona un bot con el `centroId` existente, su
+   token y un secreto de webhook único de 1 a 256 caracteres (solo letras,
+   números, guion y guion bajo). Puedes generar cada secreto en Node.js(Terminal) con
+   `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`. Por ejemplo:
+
+   ```env
+   TELEGRAM_BOTS=[{"centroId":1,"botToken":"123456:token-del-bot-1","webhookSecret":"secreto_bot_1"},{"centroId":2,"botToken":"789012:token-del-bot-2","webhookSecret":"secreto_bot_2"}]
+   TELEGRAM_REGISTRATION_URL=https://tu-dominio/registro-telegram
+   ```
+
+   `TELEGRAM_REGISTRATION_URL` es la URL HTTPS pública del frontend terminada
+   en `/registro-telegram`; no puede ser `localhost` porque Telegram no puede
+   abrir servicios locales. El formulario y los webhooks pueden compartir un
    mismo dominio ngrok: Vite sirve el frontend y reenvía `/api`, `/uploads` y
-   `/webhooks/telegram` al backend. No publiques estos valores ni los pegues
-   en chats.
-3. Para ejecutar backend, frontend, base de datos, Ollama y ngrok desde el
-   Compose de la raíz del proyecto, configura en el `.env` de esa raíz el
+   `/webhooks/telegram` al backend. Al agregar un bot, agrega otro objeto al
+   arreglo sin borrar los existentes. No publiques tokens ni secretos. Después
+   de modificar `Backend/.env`, recrea el backend desde la raíz para que cargue
+   la configuración nueva:
+
+   ```powershell
+   docker compose up -d --force-recreate backend
+   ```
+2. Usa el Compose de la raíz como único punto de arranque para backend,
+   frontend, base de datos, Ollama y ngrok. Configura en el `.env` de esa raíz el
    dominio gratuito reservado y el authtoken de ngrok:
 
    ```env
@@ -281,8 +311,34 @@ centro mediante `TELEGRAM_CENTRO_ID`.
    `/uploads` y `/webhooks/telegram` al backend dentro de Compose. Levanta todo
    desde la raíz del proyecto con:
 
+   Si venías usando el Compose de `Backend`, detén ese stack primero desde la
+   carpeta `Backend` (sin `-v`, para conservar la base de datos):
+
    ```powershell
-   docker compose --profile tunnel up -d --build
+   docker compose down
+   ```
+
+   Detén también el frontend local con `Ctrl+C` y el contenedor temporal de
+   ngrok, si sigue activo:
+
+   ```powershell
+   docker stop ngrok-frontend
+   ```
+
+   Después, desde la raíz del proyecto, inicia todos los servicios juntos:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+   El Compose raíz reutiliza los volúmenes `backend_postgres_data` y
+   `backend_ollama_data`; no ejecutes `docker compose down -v`, porque borraría
+   los datos persistidos.
+
+   Aplica también las migraciones pendientes:
+
+   ```powershell
+   docker compose exec backend npx sequelize-cli db:migrate
    ```
 
    Comprueba que los servicios estén activos y que el healthcheck de la API
@@ -295,63 +351,69 @@ centro mediante `TELEGRAM_CENTRO_ID`.
    ```
 
    Si el backend no está activo, revisa `docker compose logs --tail 100 backend`.
-   El mismo dominio atenderá el formulario en `/registro-telegram` y el webhook
-   en `/webhooks/telegram`. En `Backend/.env`, configura
+   El mismo dominio atenderá el formulario en `/registro-telegram` y cada
+   webhook en `/webhooks/telegram/<centroId>`. Configura
    `TELEGRAM_REGISTRATION_URL` como
    `https://<dominio-reservado-de-ngrok>/registro-telegram`. La contraseña se
    crea en el formulario HTTPS; no la envíes por el chat de Telegram.
-4. Registra o actualiza el webhook usando
-   `https://<dominio-reservado-de-ngrok>/webhooks/telegram` y el secreto de
-   `Backend/.env`. Desde PowerShell, en la raíz del backend, ejecuta:
+3. Registra el webhook de cada bot en Telegram. Este paso es independiente para
+   cada token: la URL termina con el ID del centro asociado. Desde PowerShell,
+   en la carpeta `Backend`, ejecuta el siguiente comando para registrar todos
+   los bots configurados:
 
    ```powershell
-   $tokenLine = Get-Content .env | Where-Object { $_ -match '^TELEGRAM_BOT_TOKEN=' } | Select-Object -First 1
-   $token = ($tokenLine -replace '^TELEGRAM_BOT_TOKEN=', '').Trim().Trim('"').Trim("'")
-   $secretLine = Get-Content .env | Where-Object { $_ -match '^TELEGRAM_WEBHOOK_SECRET=' } | Select-Object -First 1
-   $secret = ($secretLine -replace '^TELEGRAM_WEBHOOK_SECRET=', '').Trim().Trim('"').Trim("'")
+   $botsLine = Get-Content .env | Where-Object { $_ -match '^TELEGRAM_BOTS=' } | Select-Object -First 1
+   $bots = ($botsLine -replace '^TELEGRAM_BOTS=', '') | ConvertFrom-Json
    $publicUrl = Read-Host "URL HTTPS de ngrok, sin barra final"
-   $body = @{
-     url = "$($publicUrl.TrimEnd('/'))/webhooks/telegram"
-     secret_token = $secret
-   } | ConvertTo-Json
-   $result = Invoke-RestMethod -Method Post `
-     -Uri "https://api.telegram.org/bot$token/setWebhook" `
-     -ContentType "application/json" -Body $body
-   $result | Select-Object ok, description
+   foreach ($bot in $bots) {
+     $body = @{
+       url = "$($publicUrl.TrimEnd('/'))/webhooks/telegram/$($bot.centroId)"
+       secret_token = $bot.webhookSecret
+     } | ConvertTo-Json
+     $result = Invoke-RestMethod -Method Post `
+       -Uri "https://api.telegram.org/bot$($bot.botToken)/setWebhook" `
+       -ContentType "application/json" -Body $body
+     [PSCustomObject]@{ centroId = $bot.centroId; ok = $result.ok; description = $result.description }
+   }
    ```
 
-   Cuando lo solicite, ingresa solo la URL HTTPS que muestra la línea
-   `Forwarding`, sin barra final. La respuesta debe indicar `ok: True`. El token
-   y el secreto se leen de `.env`; no imprimas ni compartas sus valores.
-5. Abre el chat privado del bot y envía `/start`. Si la cuenta ya estaba
+   Ingresa solo la URL HTTPS que muestra la línea `Forwarding`, sin barra final.
+   Debe aparecer `ok: True` para cada bot. Si falla uno, confirma que ese bot
+   esté incluido en `TELEGRAM_BOTS`, que el backend tenga la configuración
+   actualizada y vuelve a ejecutar el comando. Los tokens y secretos se leen
+   de `.env`; no imprimas ni compartas sus valores.
+4. Abre el chat privado del bot y envía `/start`. Si la cuenta ya estaba
    vinculada, el bot conserva el vínculo y saluda al cliente; no vuelve a pedir
    que comparta el teléfono. Para una cuenta nueva o aún no vinculada, `/start`
    inicia el registro.
 
 ### Comprobar el webhook
 
-Para consultar qué URL tiene registrada Telegram, cuántas actualizaciones están
-pendientes y el último error conocido, ejecuta en PowerShell:
+Para consultar qué URL tiene registrada Telegram para un centro, cuántas
+actualizaciones están pendientes y el último error conocido, ejecuta en
+PowerShell desde `Backend`:
 
 ```powershell
-$tokenLine = Get-Content .env | Where-Object { $_ -match '^TELEGRAM_BOT_TOKEN=' } | Select-Object -First 1
-$token = ($tokenLine -replace '^TELEGRAM_BOT_TOKEN=', '').Trim().Trim('"').Trim("'")
-$info = Invoke-RestMethod "https://api.telegram.org/bot$token/getWebhookInfo"
+$centroId = 1
+$botsLine = Get-Content .env | Where-Object { $_ -match '^TELEGRAM_BOTS=' } | Select-Object -First 1
+$bots = ($botsLine -replace '^TELEGRAM_BOTS=', '') | ConvertFrom-Json
+$bot = $bots | Where-Object { $_.centroId -eq $centroId }
+$info = Invoke-RestMethod "https://api.telegram.org/bot$($bot.botToken)/getWebhookInfo"
 $info.result | Select-Object url, pending_update_count, last_error_date, last_error_message
 ```
 
 Confirma que `url` coincida con la URL HTTPS actual de ngrok más
-`/webhooks/telegram`. Después de probar `/start`, `pending_update_count` debería
-volver a cero. `last_error_date` y `last_error_message` pueden referirse a un
-fallo anterior; comprueba si cambian después de enviar un mensaje.
+`/webhooks/telegram/$centroId`. Después de probar `/start`, `pending_update_count`
+debería volver a cero. `last_error_date` y `last_error_message` pueden referirse
+a un fallo anterior; comprueba si cambian después de enviar un mensaje.
 
 También puedes probar que la ruta sea alcanzable, tanto localmente como a través
 de ngrok:
 
 ```powershell
-curl.exe -i -X POST "http://localhost:4000/webhooks/telegram" `
+curl.exe -i -X POST "http://localhost:4000/webhooks/telegram/1" `
   -H "Content-Type: application/json" --data "{}"
-curl.exe -i -X POST "https://TU-DOMINIO-NGROK/webhooks/telegram" `
+curl.exe -i -X POST "https://TU-DOMINIO-NGROK/webhooks/telegram/1" `
   -H "Content-Type: application/json" --data "{}"
 ```
 
