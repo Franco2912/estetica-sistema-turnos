@@ -35,6 +35,7 @@ interface AppointmentItem {
   status: string;
   initials: string;
   canCancel: boolean;
+  canEdit: boolean;
 }
 
 const HOURS_SLOTS = [
@@ -138,6 +139,8 @@ type TurnoAPI = {
   fecha_hora_inicio: string;
   fecha_hora_fin?: string | null;
   estado: string;
+  cliente_id: number;
+  profesional_id: number;
   cliente?: { nombre: string };
   profesional?: { nombre: string; apellido?: string };
   servicio_id?: number;
@@ -386,6 +389,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   ];
 
   const [turnosError, setTurnosError] = useState("");
+  const [turnoFormError, setTurnoFormError] = useState("");
   const [turnosCargando, setTurnosCargando] = useState(false);
   const [turnoGuardando, setTurnoGuardando] = useState(false);
   const [turnoClientes, setTurnoClientes] = useState<ClienteCentro[]>([]);
@@ -402,7 +406,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   const [horariosError, setHorariosError] = useState("");
 
   useEffect(() => {
-    if (appointmentModal !== "new" || !tokenAdminCentro || !turnoServicioId || !turnoProfesionalId || !turnoFecha) {
+    if (!appointmentModal || !tokenAdminCentro || !turnoServicioId || !turnoProfesionalId || !turnoFecha) {
       setHorariosDisponibles([]);
       setTurnoHorario("");
       setHorariosError("");
@@ -418,10 +422,19 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       profesional_id: turnoProfesionalId,
       fecha: turnoFecha,
     });
+    if (appointmentModal !== "new") params.set("turno_id", String(appointmentModal.id));
     apiRequest<{ horarios: { inicio: string; fin: string }[] }>(`/turnos/disponibles?${params.toString()}`, {
       method: "GET", token: tokenAdminCentro,
     }).then((resultado) => {
-      if (vigente) setHorariosDisponibles(resultado.horarios ?? []);
+      if (vigente) {
+        setHorariosDisponibles(resultado.horarios ?? []);
+        if (appointmentModal !== "new") {
+          const turno = turnosOriginales.find((actual) => actual.id === appointmentModal.id);
+          const inicio = turno && new Date(turno.fecha_hora_inicio).getTime();
+          const actual = resultado.horarios.find((horario) => new Date(horario.inicio).getTime() === inicio);
+          if (actual) setTurnoHorario(actual.inicio);
+        }
+      }
     }).catch((error) => {
       if (vigente) setHorariosError(error instanceof Error ? error.message : "No se pudieron consultar los horarios.");
     }).finally(() => {
@@ -492,6 +505,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       status,
       initials: getInitials(nombre),
       canCancel: inicioMs > ahoraMs && status.toLowerCase() !== "completado",
+      canEdit: inicioMs > ahoraMs && turno.estado.toLowerCase() === "reservado",
     };
   };
 
@@ -615,14 +629,32 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     return () => window.clearInterval(intervalo);
   }, []);
 
-  const abrirNuevoTurno = async () => {
+  useEffect(() => {
+    const ahora = Date.now();
+    const proximos = turnosOriginales
+      .filter((turno) => turno.estado.toLowerCase() === "reservado")
+      .map((turno) => new Date(turno.fecha_hora_inicio).getTime())
+      .filter((inicio) => inicio > ahora);
+    if (proximos.length === 0) return;
+    const demora = Math.min(Math.min(...proximos) - ahora + 1, 2_147_483_647);
+    const timer = window.setTimeout(() => setTurnosOriginales((actuales) => [...actuales]), demora);
+    return () => window.clearTimeout(timer);
+  }, [turnosOriginales]);
+
+  const abrirFormularioTurno = async (item: AppointmentItem | "new") => {
     if (!tokenAdminCentro) return;
     setTurnosError("");
-    setBusquedaCliente("");
-    setClienteSeleccionado(null);
-    setTurnoServicioId("");
-    setTurnoProfesionalId("");
-    setTurnoFecha(getTodayISO());
+    setTurnoFormError("");
+    const turno = item === "new" ? null : turnosOriginales.find((actual) => actual.id === item.id);
+    if (item !== "new" && (!turno || !item.canEdit || new Date(turno.fecha_hora_inicio).getTime() <= Date.now())) {
+      setTurnosError("El turno ya no se puede editar.");
+      return;
+    }
+    setBusquedaCliente(turno?.cliente?.nombre ?? "");
+    setClienteSeleccionado(turno?.cliente_id ?? null);
+    setTurnoServicioId(turno ? String(turno.servicio_id ?? turno.servicio?.id ?? "") : "");
+    setTurnoProfesionalId(turno ? String(turno.profesional_id) : "");
+    setTurnoFecha(item === "new" ? getTodayISO() : item.date);
     setTurnoHorario("");
     try {
       const [usuarios, serviciosCentro, profesionalesCentro] = await Promise.all([
@@ -633,7 +665,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       setTurnoClientes(usuarios.data.filter((u) => u.rol === "CLIENTE" && u.activo));
       setTurnoServicios(serviciosCentro.filter((servicio) => servicio.activo));
       setTurnoProfesionales(profesionalesCentro.filter((profesional) => profesional.activo));
-      setAppointmentModal("new");
+      setAppointmentModal(item);
     } catch (error) {
       setTurnosError(error instanceof Error ? error.message : "No se pudo preparar el formulario.");
     }
@@ -643,23 +675,25 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     evento.preventDefault();
     if (!tokenAdminCentro || turnoGuardando) return;
     if (!clienteSeleccionado) {
-      setTurnosError("Seleccioná un cliente de los resultados de búsqueda.");
+      setTurnoFormError("Seleccioná un cliente de los resultados de búsqueda.");
       return;
     }
     const hora = turnoHorario;
     if (!turnoFecha || !hora || !turnoServicioId || !turnoProfesionalId) {
-      setTurnosError("Completá la fecha, el horario, el servicio y el profesional.");
+      setTurnoFormError("Completá la fecha, el horario, el servicio y el profesional.");
       return;
     }
     if (!horariosDisponibles.some((h) => h.inicio === hora)) {
-      setTurnosError("Seleccioná un horario disponible de la lista.");
+      setTurnoFormError("Seleccioná un horario disponible de la lista.");
       return;
     }
     setTurnoGuardando(true);
-    setTurnosError("");
+    setTurnoFormError("");
     try {
-      await apiRequest("/turnos", {
-        method: "POST",
+      const editando = appointmentModal !== null && appointmentModal !== "new";
+      const respuesta = await apiRequest<{ notificacionEmail?: { success: boolean }; notificacionAnterior?: { success: boolean } | null }>(
+        editando ? `/turnos/${appointmentModal.id}` : "/turnos", {
+        method: editando ? "PUT" : "POST",
         token: tokenAdminCentro,
         body: JSON.stringify({
           cliente_id: clienteSeleccionado,
@@ -668,11 +702,18 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
           fecha_hora_inicio: hora,
         }),
       });
-      await cargarTurnos();
       setAppointmentModal(null);
-      notifySaved("Turno creado correctamente.");
+      notifySaved(editando ? "Turno actualizado correctamente." : "Turno creado correctamente.");
+      try {
+        await cargarTurnos();
+      } catch (error) {
+        setTurnosError(error instanceof Error ? `Turno guardado, pero no se pudo actualizar la agenda: ${error.message}` : "Turno guardado, pero no se pudo actualizar la agenda.");
+      }
+      if (editando && (respuesta.notificacionEmail?.success === false || respuesta.notificacionAnterior?.success === false)) {
+        setTurnosError("El turno se guardó, pero no se pudieron enviar todas las notificaciones por correo.");
+      }
     } catch (error) {
-      setTurnosError(error instanceof Error ? error.message : "No se pudo crear el turno.");
+      setTurnoFormError(error instanceof Error ? error.message : "No se pudo guardar el turno.");
     } finally {
       setTurnoGuardando(false);
     }
@@ -1069,7 +1110,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                   <h2>Agenda de turnos</h2>
                   <p>Administrá las reservas programadas de hoy y próximos días.</p>
                 </span>
-                <button className="primary-button" onClick={() => void abrirNuevoTurno()}>
+                <button className="primary-button" onClick={() => void abrirFormularioTurno("new")}>
                   <Icon name="plus" /> Nuevo turno
                 </button>
               </section>
@@ -1112,12 +1153,12 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                             </td>
                             <td className="text-right">
                               <div className="table-actions">
-                                <button
+                                {item.canEdit && <button
                                   className="table-btn"
-                                  onClick={() => setTurnosError(`La edición de turnos por ${profileInfo.name.trim() || "el administrador"} todavía no está disponible. Podés cancelar el turno y crear uno nuevo.`)}
+                                  onClick={() => void abrirFormularioTurno(item)}
                                 >
                                   Editar
-                                </button>
+                                </button>}
                                 {item.canCancel && (
                                   <button
                                     className="table-btn danger"
@@ -1321,11 +1362,11 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       </main>
 
       {/* ==================== MODALES DE CREACIÓN / EDICIÓN ==================== */}
-      {appointmentModal === "new" && (
+      {appointmentModal && (
         <div className="admin-modal-backdrop" onClick={() => !turnoGuardando && setAppointmentModal(null)}>
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Nuevo turno</h3>
-            {turnosError && <p role="alert" style={{ color: "#bd4b3b" }}>{turnosError}</p>}
+            <h3>{appointmentModal === "new" ? "Nuevo turno" : "Editar turno"}</h3>
+            {turnoFormError && <p role="alert" style={{ color: "#bd4b3b" }}>{turnoFormError}</p>}
             <form onSubmit={guardarTurnoReal} className="admin-form">
               <label>
                 <span>Buscar cliente por nombre</span>
@@ -1417,7 +1458,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                   Cancelar
                 </button>
                 <button type="submit" className="primary-button" disabled={turnoGuardando}>
-                  {turnoGuardando ? "Guardando..." : "Crear turno"}
+                  {turnoGuardando ? "Guardando..." : appointmentModal === "new" ? "Crear turno" : "Guardar cambios"}
                 </button>
               </div>
             </form>

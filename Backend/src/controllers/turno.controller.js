@@ -18,7 +18,8 @@ import { cancelacionTurnoTemplate } from '../templates/emails/cancelacionTurno.j
 import {
     cancelarTurnoDeCliente,
     listarTurnosDeCliente,
-    reprogramarTurnoDeCliente
+    reprogramarTurnoDeCliente,
+    notificarCancelacion
 } from '../services/turnos-cliente.service.js';
 
 /**
@@ -588,12 +589,89 @@ export const reprogramarTurno = async (req, res) => {
     });
 };
 
+export const editarTurno = async (req, res) => {
+    const { cliente_id, servicio_id, profesional_id, fecha_hora_inicio } = req.body;
+    const inicio = new Date(fecha_hora_inicio);
+    const resultado = await sequelize.transaction(async (transaction) => {
+        const turno = req.recursoEncontrado;
+        await turno.reload({ transaction, lock: transaction.LOCK.UPDATE });
+        if (turno.estado !== 'reservado' || new Date(turno.fecha_hora_inicio) <= new Date()) {
+            return { status: 409, error: 'Solo se pueden editar turnos reservados que aún no comenzaron.' };
+        }
+        if (inicio <= new Date()) {
+            return { status: 400, error: 'La fecha y hora deben ser futuras.' };
+        }
+        const cliente = await Usuario.findOne({
+            where: { id: cliente_id, centro_id: req.centroId, rol: 'CLIENTE', activo: true },
+            transaction
+        });
+        if (!cliente) {
+            return { status: 404, error: 'Cliente no encontrado o inactivo en este centro.' };
+        }
+        const profesional = await Profesional.findOne({
+            where: { id: profesional_id, centro_id: req.centroId, activo: true },
+            transaction,
+            lock: transaction.LOCK.UPDATE
+        });
+        if (!profesional) {
+            return { status: 404, error: 'Profesional no encontrado o inactivo en este centro.' };
+        }
+        const fecha = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Argentina/Buenos_Aires',
+            year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(inicio);
+        const disponibilidad = await obtenerHorariosDisponiblesParaTurno({
+            centroId: req.centroId, servicioId: servicio_id, profesionalId: profesional_id,
+            fecha, transaction, excluirTurnoId: turno.id
+        });
+        if (disponibilidad.status !== 200) {
+            return { status: disponibilidad.status, error: disponibilidad.error };
+        }
+        const horario = disponibilidad.data.horarios.find(
+            (opcion) => new Date(opcion.inicio).getTime() === inicio.getTime()
+        );
+        if (!horario) return { status: 409, error: 'El horario seleccionado no está disponible.' };
+
+        const servicio = await Servicio.findOne({
+            where: { id: servicio_id, centro_id: req.centroId, activo: true }, transaction
+        });
+        if (!servicio) return { status: 404, error: 'Servicio no encontrado o inactivo.' };
+        if (inicio <= new Date() || new Date(turno.fecha_hora_inicio) <= new Date()) {
+            return { status: 409, error: 'El turno o el horario seleccionado ya comenzaron.' };
+        }
+        const turnoAnterior = turno.get({ plain: true });
+        await turno.update({
+            cliente_id, servicio_id, profesional_id,
+            fecha_hora_inicio: inicio,
+            fecha_hora_fin: new Date(horario.fin),
+            precio_historico: Number(turno.servicio_id) === Number(servicio_id)
+                ? turno.precio_historico : servicio.precio,
+            recordatorio_enviado: false
+        }, { transaction });
+        return { status: 200, turno, turnoAnterior, cliente, servicio, profesional };
+    });
+
+    if (resultado.status !== 200) {
+        return res.status(resultado.status).json({ mensaje: resultado.error });
+    }
+    const notificacionAnterior = Number(resultado.turnoAnterior.cliente_id) !== Number(cliente_id)
+        ? await notificarCancelacion(resultado.turnoAnterior) : null;
+    const notificacionEmail = await enviarCorreoConCalendarioLocal(
+        resultado.turno, resultado.servicio, resultado.profesional, resultado.cliente.email,
+        { modificado: true }
+    );
+    return res.status(200).json({
+        mensaje: 'Turno actualizado con éxito.', turno: resultado.turno,
+        notificacionEmail, notificacionAnterior
+    });
+};
+
 
 
 
 export const obtenerHorariosDisponibles = async (req, res) => {
     const centroId = req.centroId;
-    const { servicio_id, profesional_id, fecha } = req.query;
+    const { servicio_id, profesional_id, fecha, turno_id } = req.query;
 
     if (!servicio_id || !profesional_id || !fecha) {
         return res.status(400).json({
@@ -601,11 +679,27 @@ export const obtenerHorariosDisponibles = async (req, res) => {
         });
     }
 
+    let excluirTurnoId = null;
+    if (turno_id !== undefined) {
+        if (!['ADMIN_CENTRO', 'SUPERADMIN'].includes(req.usuario.rol)) {
+            return res.status(403).json({ mensaje: 'No tenés permiso para consultar esta disponibilidad.' });
+        }
+        if (!/^[1-9]\d*$/.test(turno_id)) {
+            return res.status(400).json({ mensaje: 'El ID del turno no es válido.' });
+        }
+        const turno = await TurnoRepository.buscarPorId(turno_id, centroId);
+        if (!turno) return res.status(404).json({ mensaje: 'Turno no encontrado.' });
+        if (turno.estado !== 'reservado' || new Date(turno.fecha_hora_inicio) <= new Date()) {
+            return res.status(409).json({ mensaje: 'El turno ya no se puede editar.' });
+        }
+        excluirTurnoId = turno.id;
+    }
     const resultado = await obtenerHorariosDisponiblesParaTurno({
         centroId,
         servicioId: servicio_id,
         profesionalId: profesional_id,
-        fecha
+        fecha,
+        excluirTurnoId
     });
 
     if (resultado.status !== 200) {

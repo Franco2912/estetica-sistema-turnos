@@ -73,11 +73,11 @@ function generarContenidoICS({ inicio, fin, resumen, descripcion }) {
     ].join('\r\n');
 }
 
-export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profesional, clienteEmail) {
+export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profesional, clienteEmail, { modificado = false } = {}) {
     try {
         const nombreProfesional = [profesional.nombre, profesional.apellido].filter(Boolean).join(' ');
         const resumenEvento = `Turno: ${servicio.nombre} con ${nombreProfesional}`;
-        const descripcionEvento = `Reserva confirmada en nuestro centro de estética.\nServicio: ${servicio.nombre}\nProfesional: ${nombreProfesional}`;
+        const descripcionEvento = `${modificado ? 'Reserva modificada' : 'Reserva confirmada'} en nuestro centro de estética.\nServicio: ${servicio.nombre}\nProfesional: ${nombreProfesional}`;
         const servicioHtml = escaparHtml(servicio.nombre);
         const profesionalHtml = escaparHtml(nombreProfesional);
         const fechaHoraLocal = new Intl.DateTimeFormat('es-AR', {
@@ -115,12 +115,12 @@ export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profes
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>Turno confirmado</title>
+                <title>${modificado ? 'Turno modificado' : 'Turno confirmado'}</title>
             </head>
             <body style="font-family: Arial, sans-serif; color: #333; margin: 0; padding: 20px;">
             <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 8px;">
-                <h2 style="color: #ff6b81; text-align: center;">¡Turno Confirmado!</h2>
-                <p>Hola, tu turno ha sido reservado con éxito en nuestro centro.</p>
+                <h2 style="color: #ff6b81; text-align: center;">${modificado ? '¡Tu turno fue modificado!' : '¡Turno Confirmado!'}</h2>
+                <p>${modificado ? 'El centro modificó tu turno. Estos son los datos actualizados:' : 'Hola, tu turno ha sido reservado con éxito en nuestro centro.'}</p>
                 
                 <div style="background-color: #f9f9f9; padding: 15px; border-radius: 6px; margin: 20px 0;">
                     <p style="margin: 5px 0;"><strong>Servicio:</strong> ${servicioHtml}</p>
@@ -128,6 +128,7 @@ export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profes
                     <p style="margin: 5px 0;"><strong>Fecha y Hora (Buenos Aires):</strong> ${escaparHtml(fechaHoraLocal)}</p>
                 </div>
 
+                ${modificado ? '<p>Si agregaste el turno anterior a tu calendario, eliminá ese evento antes de agregar el actualizado.</p>' : ''}
                 <p style="text-align: center; font-weight: bold; margin-bottom: 15px;">Agéndalo en tu calendario con un clic:</p>
                 
                 <div style="text-align: center; margin-bottom: 25px;">
@@ -143,7 +144,7 @@ export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profes
 
         await enviarCorreo({
             destinatario: clienteEmail,
-            asunto: '¡Turno confirmado - Agéndalo en tu calendario!',
+            asunto: modificado ? 'Tu turno fue modificado' : '¡Turno confirmado - Agéndalo en tu calendario!',
             html: htmlContent, // <--- Usamos HTML en lugar de texto plano
             attachments: [
                 {
@@ -154,11 +155,11 @@ export async function enviarCorreoConCalendarioLocal(turnoData, servicio, profes
             ]
         });
 
-        console.log(`[Email Service] Correo de confirmación enviado a ${clienteEmail} con éxito.`);
+        console.log(`[Email Service] Correo de ${modificado ? 'modificación' : 'confirmación'} enviado con éxito.`);
         return { success: true };
 
     } catch (error) {
         console.error('[Email Service Error] No se pudo enviar el correo:', error.message);
-        return { success: false, error: 'No se pudo enviar el correo de confirmación.' };
+        return { success: false, error: `No se pudo enviar el correo de ${modificado ? 'modificación' : 'confirmación'}.` };
     }
 }

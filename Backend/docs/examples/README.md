@@ -239,10 +239,13 @@ MÓDULO: TURNOS (Appointments)
   - En Thunder Client configura **Auth → Bearer** con el token del cliente y envía el JSON del ejemplo. Reemplaza la fecha por una futura en horario disponible.
 
 * PUT /api/turnos/:id
-  - Middlewares: verificarToken, extraerCentroId, validarExistencia(TurnoRepository), validarSchema(actualizarTurnoSchema)
-  - Request (Payload): [put-turno.request.json](./examples/turnos/put-turno.request.json)
-  - Response (JSON): [put-turno.response.json](./examples/turnos/put-turno.response.json)
-  - Descripción: Modifica el estado (ej: cancelado, completado) o fecha/hora de un turno.
+  - Roles: `ADMIN_CENTRO`, `SUPERADMIN`.
+  - Request: `{ "cliente_id": 41, "servicio_id": 12, "profesional_id": 23, "fecha_hora_inicio": "2030-01-07T12:00:00.000Z" }`.
+  - Descripción: Edita un turno reservado que aún no comenzó. Cliente, servicio y profesional deben estar activos y pertenecer al centro; el profesional debe ofrecer el servicio. La hora debe estar disponible y ser futura. El servidor calcula la hora de fin y conserva el precio histórico salvo que cambie el servicio.
+  - Tras guardar, se envía al cliente un correo indicando que el turno fue modificado, con sus datos actualizados y opciones para agendarlo. Response: `{ "mensaje": "...", "turno": { ... }, "notificacionEmail": { "success": true }, "notificacionAnterior": null }`. Si cambia el cliente, `notificacionAnterior` informa el resultado del correo de cancelación al cliente anterior. Si falla el correo, el turno queda guardado y se devuelve `success: false` para la notificación correspondiente.
+
+* GET /api/turnos/disponibles
+  - Parámetros: `servicio_id`, `profesional_id`, `fecha` (`YYYY-MM-DD`). Para edición administrativa se puede añadir `turno_id`, que excluye ese turno del cálculo de disponibilidad. El turno debe pertenecer al centro, estar reservado y no haber comenzado.
 
 * DELETE /api/turnos/:id
   - Middlewares: verificarToken, extraerCentroId, validarExistencia(TurnoRepository)

@@ -13,7 +13,7 @@ import { enviarCorreoConCalendarioLocal } from './calendario.service.js';
 import { cancelacionTurnoTemplate } from '../templates/emails/cancelacionTurno.js';
 import { completarTurnosVencidos } from './turno-completado.service.js';
 
-const notificarCancelacion = async (turno) => {
+export const notificarCancelacion = async (turno) => {
     try {
         const [cliente, centro, servicio, profesional] = await Promise.all([
             Usuario.findOne({

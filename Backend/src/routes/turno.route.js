@@ -7,6 +7,7 @@ import {
     crearTurno,
     eliminarTurno,
     reprogramarTurno,
+    editarTurno,
     obtenerHorariosDisponibles
 } from '../controllers/turno.controller.js';
 import { verificarToken, permitirRoles } from '../middlewares/auth.middleware.js';
@@ -16,7 +17,8 @@ import { validarExistencia } from '../middlewares/validarExistencia.js';
 import { validarDuplicado } from '../middlewares/validarDuplicado.js';
 import {
     crearTurnoSchema,
-    reprogramarTurnoSchema
+    reprogramarTurnoSchema,
+    editarTurnoSchema
 } from '../schemas/turno.schema.js';
 import { Turno, Usuario } from '../db/models/index.js';
 
@@ -39,6 +41,14 @@ router.patch(
     validarExistencia(Turno),
     validarSchema(reprogramarTurnoSchema),
     reprogramarTurno
+);
+
+router.put(
+    '/:id',
+    permitirRoles('SUPERADMIN', 'ADMIN_CENTRO'),
+    validarExistencia(Turno),
+    validarSchema(editarTurnoSchema),
+    editarTurno
 );
 
 // Obtener un turno por ID (validando que exista y pertenezca al centro)

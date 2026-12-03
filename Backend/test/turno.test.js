@@ -52,9 +52,12 @@ const crearTurno = (fecha, hora) => {
     });
 };
 
-const configurarCorreoFalso = (t) => {
+const configurarCorreoFalso = (t, correos = []) => {
     t.mock.method(nodemailer, 'createTransport', () => ({
-        sendMail: async () => ({ messageId: 'test-message-id' })
+        sendMail: async (correo) => {
+            correos.push(correo);
+            return { messageId: 'test-message-id' };
+        }
     }));
 };
 
@@ -154,6 +157,202 @@ test('CT-TURNO-04 PATCH /api/turnos/:id/reprogramar', async (t) => {
     assert.equal(response.status, 200);
     assert.equal(new Date(body.turno.fecha_hora_inicio).toISOString(), nuevoInicio);
     assert.equal(body.turno.recordatorio_enviado, false);
+});
+
+test('el administrador edita cliente, servicio, profesional y horario de un turno futuro', async (t) => {
+    mockCentroContexto(t);
+    configurarTransaccion(t);
+    const correos = [];
+    configurarCorreoFalso(t, correos);
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    turno.precio_historico = 5000;
+    const servicio = { ...servicioFixture, id: 13, duracion_minutos: 30, precio: 7000 };
+    const profesional = { ...profesionalFixture, id: 24 };
+    const cliente = { ...clienteFixture, id: 42, email: 'otro@example.com' };
+    t.mock.method(Turno, 'findOne', async () => turno);
+    t.mock.method(Usuario, 'findOne', async ({ where }) =>
+        Number(where.id) === cliente.id ? cliente : clienteFixture);
+    t.mock.method(Servicio, 'findOne', async ({ where }) =>
+        Number(where.id) === servicio.id ? servicio : servicioFixture);
+    t.mock.method(Profesional, 'findOne', async ({ where }) =>
+        Number(where.id) === profesional.id ? profesional : profesionalFixture);
+    t.mock.method(DisponibilidadRepository, 'obtenerPorProfesionalYDia', async () =>
+        [{ hora_inicio: '09:00:00', hora_fin: '17:00:00' }]);
+    let excluido;
+    t.mock.method(TurnoRepository, 'obtenerTurnosPorProfesionalYFecha', async (...args) => {
+        excluido = args[5];
+        return [];
+    });
+
+    const nuevoInicio = inicioLocal(fecha, '09:40');
+    const response = await fetch(`${baseUrl}/api/turnos/${turno.id}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+            cliente_id: cliente.id, servicio_id: servicio.id,
+            profesional_id: profesional.id, fecha_hora_inicio: nuevoInicio
+        })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(excluido, turno.id);
+    assert.equal(body.turno.cliente_id, cliente.id);
+    assert.equal(body.turno.servicio_id, servicio.id);
+    assert.equal(body.turno.profesional_id, profesional.id);
+    assert.equal(new Date(body.turno.fecha_hora_inicio).toISOString(), nuevoInicio);
+    assert.equal(new Date(body.turno.fecha_hora_fin).getTime() - new Date(nuevoInicio).getTime(), 30 * 60000);
+    assert.equal(body.turno.precio_historico, 7000);
+    assert.equal(body.turno.recordatorio_enviado, false);
+    assert.equal(body.notificacionAnterior.success, true);
+    assert.equal(body.notificacionEmail.success, true);
+    assert.equal(correos.length, 2);
+    assert.equal(correos[0].to, clienteFixture.email);
+    assert.match(correos[0].subject, /Cancelación/);
+    assert.equal(correos[1].to, cliente.email);
+    assert.match(correos[1].subject, /modificado/i);
+    assert.match(correos[1].html, /modificó tu turno/);
+    assert.match(correos[1].html, /Servicio de prueba/);
+    assert.match(correos[1].html, /Profesional Prueba/);
+    const fechaFormateada = new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'long', timeStyle: 'short',
+        timeZone: 'America/Argentina/Buenos_Aires'
+    }).format(new Date(nuevoInicio));
+    assert.ok(correos[1].html.includes(fechaFormateada));
+    assert.match(correos[1].attachments[0].content, /BEGIN:VCALENDAR/);
+});
+
+test('la edición rechaza turnos iniciados y horarios ocupados sin modificarlos', async (t) => {
+    mockCentroContexto(t);
+    configurarTransaccion(t);
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    t.mock.method(Turno, 'findOne', async () => turno);
+    t.mock.method(Usuario, 'findOne', async () => clienteFixture);
+    t.mock.method(Servicio, 'findOne', async () => servicioFixture);
+    t.mock.method(Profesional, 'findOne', async () => profesionalFixture);
+    t.mock.method(DisponibilidadRepository, 'obtenerPorProfesionalYDia', async () =>
+        [{ hora_inicio: '09:00:00', hora_fin: '17:00:00' }]);
+    t.mock.method(TurnoRepository, 'obtenerTurnosPorProfesionalYFecha', async () => [
+        { fecha_hora_inicio: inicioLocal(fecha, '10:10'), fecha_hora_fin: inicioLocal(fecha, '11:10') }
+    ]);
+    const payload = {
+        cliente_id: clienteFixture.id, servicio_id: servicioFixture.id,
+        profesional_id: profesionalFixture.id, fecha_hora_inicio: inicioLocal(fecha, '10:10')
+    };
+    const editar = () => fetch(`${baseUrl}/api/turnos/${turno.id}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`, 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    assert.equal((await editar()).status, 409);
+    assert.equal(new Date(turno.fecha_hora_inicio).toISOString(), inicioLocal(fecha, '09:00'));
+    turno.fecha_hora_inicio = new Date(Date.now() - 60000);
+    assert.equal((await editar()).status, 409);
+});
+
+test('editar un turno sin cambiar servicio conserva el precio histórico y permite su horario actual', async (t) => {
+    mockCentroContexto(t);
+    configurarTransaccion(t);
+    const correos = [];
+    configurarCorreoFalso(t, correos);
+    configurarDisponibilidad(t);
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    turno.precio_historico = 3200;
+    t.mock.method(Turno, 'findOne', async () => turno);
+    t.mock.method(Usuario, 'findOne', async () => clienteFixture);
+    t.mock.method(Servicio, 'findOne', async () => servicioFixture);
+    t.mock.method(Profesional, 'findOne', async () => profesionalFixture);
+    const response = await fetch(`${baseUrl}/api/turnos/${turno.id}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+            cliente_id: clienteFixture.id, servicio_id: servicioFixture.id,
+            profesional_id: profesionalFixture.id, fecha_hora_inicio: inicioLocal(fecha, '09:00')
+        })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.turno.precio_historico, 3200);
+    assert.equal(body.notificacionAnterior, null);
+    assert.equal(correos.length, 1);
+    assert.equal(correos[0].to, clienteFixture.email);
+    assert.match(correos[0].subject, /modificado/i);
+});
+
+test('si falla el correo de edición el turno se guarda y la respuesta informa el fallo', async (t) => {
+    mockCentroContexto(t);
+    configurarTransaccion(t);
+    configurarDisponibilidad(t);
+    t.mock.method(nodemailer, 'createTransport', () => ({
+        sendMail: async () => { throw new Error('SMTP no disponible'); }
+    }));
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    t.mock.method(Turno, 'findOne', async () => turno);
+    t.mock.method(Usuario, 'findOne', async () => clienteFixture);
+    t.mock.method(Servicio, 'findOne', async () => servicioFixture);
+    t.mock.method(Profesional, 'findOne', async () => profesionalFixture);
+    const inicio = inicioLocal(fecha, '10:10');
+    const response = await fetch(`${baseUrl}/api/turnos/${turno.id}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+            cliente_id: clienteFixture.id, servicio_id: servicioFixture.id,
+            profesional_id: profesionalFixture.id, fecha_hora_inicio: inicio
+        })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(new Date(turno.fecha_hora_inicio).toISOString(), inicio);
+    assert.equal(body.notificacionEmail.success, false);
+    assert.match(body.notificacionEmail.error, /modificación/);
+});
+
+test('solo administradores pueden editar y excluir un turno de la disponibilidad', async (t) => {
+    mockCentroContexto(t);
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    t.mock.method(Turno, 'findOne', async () => turno);
+    const headers = { authorization: `Bearer ${crearToken()}`, 'content-type': 'application/json' };
+    const response = await fetch(`${baseUrl}/api/turnos/${turno.id}`, {
+        method: 'PUT', headers,
+        body: JSON.stringify({
+            cliente_id: clienteFixture.id, servicio_id: servicioFixture.id,
+            profesional_id: profesionalFixture.id, fecha_hora_inicio: inicioLocal(fecha, '10:10')
+        })
+    });
+    assert.equal(response.status, 403);
+    const disponibles = await fetch(
+        `${baseUrl}/api/turnos/disponibles?servicio_id=12&profesional_id=23&fecha=${fecha}&turno_id=${turno.id}`,
+        { headers }
+    );
+    assert.equal(disponibles.status, 403);
+});
+
+test('disponibilidad para edición excluye únicamente el turno del centro', async (t) => {
+    mockCentroContexto(t);
+    const fecha = fechaLunesFuturo();
+    const turno = crearTurno(fecha, '09:00');
+    t.mock.method(TurnoRepository, 'buscarPorId', async (id, centroId) => {
+        assert.equal(Number(centroId), centroFixture.id);
+        return Number(id) === turno.id ? turno : null;
+    });
+    t.mock.method(Servicio, 'findOne', async () => servicioFixture);
+    t.mock.method(Profesional, 'findOne', async () => profesionalFixture);
+    t.mock.method(DisponibilidadRepository, 'obtenerPorProfesionalYDia', async () =>
+        [{ hora_inicio: '09:00:00', hora_fin: '17:00:00' }]);
+    t.mock.method(TurnoRepository, 'obtenerTurnosPorProfesionalYFecha', async (...args) => {
+        assert.equal(args[5], turno.id);
+        return [];
+    });
+    const headers = { authorization: `Bearer ${crearToken({ rol: 'ADMIN_CENTRO' })}` };
+    const base = `${baseUrl}/api/turnos/disponibles?servicio_id=12&profesional_id=23&fecha=${fecha}`;
+    const response = await fetch(`${base}&turno_id=${turno.id}`, { headers });
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).horarios.some((h) => h.inicio === inicioLocal(fecha, '09:00')));
+    assert.equal((await fetch(`${base}&turno_id=999`, { headers })).status, 404);
 });
 
 // CT-TURNO-05: obtiene un turno del propio cliente sin exponer turnos ajenos.

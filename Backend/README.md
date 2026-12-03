@@ -97,6 +97,8 @@ cp .env.example .env
 
 Consulta `.env.example` para la lista completa.
 
+Para enviar correos de turnos, configura `EMAIL_USER` con una cuenta de Gmail y `EMAIL_APP_PASSWORD` con su contraseña de aplicación en `Backend/.env`. No compartas ni subas estas credenciales. Si usas Docker Compose, recrea el contenedor backend después de editar el archivo para cargar los nuevos valores: `docker compose up -d --no-deps --force-recreate backend`. El turno se guarda aunque el correo falle y el panel avisa del error.
+
 ---
 
 ## 🗄️ Base de Datos

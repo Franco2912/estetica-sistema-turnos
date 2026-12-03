@@ -28,3 +28,10 @@ export const reprogramarTurnoSchema = Joi.object({
         'date.greater': 'La nueva fecha y hora deben ser futuras.'
     })
 }).unknown(false);
+
+export const editarTurnoSchema = Joi.object({
+    cliente_id: Joi.number().integer().positive().required(),
+    servicio_id: Joi.number().integer().positive().required(),
+    profesional_id: Joi.number().integer().positive().required(),
+    fecha_hora_inicio: Joi.date().iso().greater('now').required()
+}).unknown(false);
