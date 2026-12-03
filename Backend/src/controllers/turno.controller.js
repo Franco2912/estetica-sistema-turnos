@@ -1,5 +1,6 @@
 import TurnoRepository from '../repositories/turno.repository.js';
 import { Profesional, Usuario, Servicio, Centro } from '../db/models/index.js';
+import { completarTurnosVencidos } from '../services/turno-completado.service.js';
 
 import DisponibilidadRepository from '../repositories/disponibilidad.repository.js';
 import {
@@ -25,6 +26,7 @@ import {
  */
 export const obtenerTurnos = async (req, res) => {
     const centroId = req.centroId;
+    await completarTurnosVencidos(centroId);
     const turnos = await TurnoRepository.obtenerTodosPorCentro(centroId);
     return res.status(200).json(turnos);
 };
@@ -43,18 +45,20 @@ export const obtenerTurnoPorId = async (req, res) => {
             mensaje: 'No se encontró el turno solicitado.'
         });
     }
+
+    if (turno.estado === 'reservado' && new Date(turno.fecha_hora_fin) <= new Date()) {
+        await req.recursoEncontrado.update({ estado: 'completado' });
+        turno.estado = 'completado';
+    }
+
     return res.status(200).json(turno);
 };
-
-
-
 
 export const obtenerTurnosPorCliente = async (req, res) => {
     const centroId = req.centroId;
     const clienteId = req.params.clienteId;
     const usuario = req.usuario;
 
-    // Un cliente solamente puede consultar sus propios turnos.
     if (
         usuario.rol === 'CLIENTE' &&
         Number(usuario.id) !== Number(clienteId)
@@ -65,6 +69,7 @@ export const obtenerTurnosPorCliente = async (req, res) => {
         });
     }
 
+    await completarTurnosVencidos(centroId);
     const turnos = await TurnoRepository.obtenerTodosPorCliente(
         centroId,
         clienteId

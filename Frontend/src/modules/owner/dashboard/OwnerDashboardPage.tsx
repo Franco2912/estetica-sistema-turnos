@@ -27,13 +27,14 @@ type Section =
 
 interface AppointmentItem {
   id: number;
-  date: string // Formato "YYYY-MM-DD"
+  date: string; // Formato "YYYY-MM-DD"
   time: string;
   client: string;
   service: string;
   pro: string;
   status: string;
   initials: string;
+  canCancel: boolean;
 }
 
 const HOURS_SLOTS = [
@@ -132,6 +133,22 @@ const getInitials = (fullName: string) =>
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "US";
 
+type TurnoAPI = {
+  id: number;
+  fecha_hora_inicio: string;
+  fecha_hora_fin?: string | null;
+  estado: string;
+  cliente?: { nombre: string };
+  profesional?: { nombre: string; apellido?: string };
+  servicio_id?: number;
+  servicio?: {
+    id?: number;
+    nombre: string;
+    precio?: number | string;
+    duracion_minutos?: number;
+  };
+};
+
 export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   const tokenAdminCentro = authService.obtenerTokenAdmin();
 
@@ -181,16 +198,10 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   const [profesionalesFiltro, setProfesionalesFiltro] = useState<{ id: number; name: string }[]>([]);
   const [todayISO, setTodayISO] = useState(getTodayISO);
   const [preciosPorServicio, setPreciosPorServicio] = useState<Record<number, number>>({});
-  const [turnosOriginales, setTurnosOriginales] = useState<{
-    id: number;
-    fecha_hora_inicio: string;
-    estado: string;
-    servicio_id?: number;
-    servicio?: {
-      id?: number;
-      precio?: number | string;
-    };
-  }[]>([]);
+  const [duracionesPorServicio, setDuracionesPorServicio] = useState<Record<number, number>>({});
+  const duracionesRef = useRef<Record<number, number>>({});
+  const [turnosOriginales, setTurnosOriginales] = useState<TurnoAPI[]>([]);
+
   useEffect(() => {
     if (!tokenAdminCentro) {
       setResumenError("No se encontró una sesión de administrador.");
@@ -222,6 +233,9 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       setProfesionalesActivos(profesionales.filter((item) => item.activo).length);
       setProfesionalesFiltro(profesionales.filter((item) => item.activo).map((item) => ({ id: item.id, name: [item.nombre, item.apellido].filter(Boolean).join(" ") })));
       setPreciosPorServicio(Object.fromEntries(servicios.map((item) => [item.id, Number(item.precio) || 0])));
+      const mapaDuraciones = Object.fromEntries(servicios.map((item) => [item.id, Number(item.duracion_minutos) || 0]));
+      duracionesRef.current = mapaDuraciones;
+      setDuracionesPorServicio(mapaDuraciones);
     }).catch((error) => {
       if (vigente) setResumenError(error instanceof Error ? error.message : "No se pudo cargar el resumen.");
     }).finally(() => { if (vigente) setResumenCargando(false); });
@@ -371,16 +385,6 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     ["Profesionales", "people"],
   ];
 
-  type TurnoAPI = {
-    id: number;
-    fecha_hora_inicio: string;
-    estado: string;
-    cliente?: { nombre: string };
-    profesional?: { nombre: string; apellido?: string };
-    servicio_id?: number;
-    servicio?: { id?: number; nombre: string; precio?: number | string };
-  };
-
   const [turnosError, setTurnosError] = useState("");
   const [turnosCargando, setTurnosCargando] = useState(false);
   const [turnoGuardando, setTurnoGuardando] = useState(false);
@@ -437,9 +441,39 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
   const esTurnoActivo = (turno: TurnoAPI) =>
     !String(turno.estado ?? "").trim().toLowerCase().startsWith("cancel");
 
-  const convertirTurno = (turno: TurnoAPI): AppointmentItem => {
+  const obtenerFinTurnoMs = (turno: TurnoAPI, inicioMs: number, mapaDuraciones: Record<number, number>) => {
+    if (turno.fecha_hora_fin) {
+      const fin = new Date(turno.fecha_hora_fin).getTime();
+      if (!Number.isNaN(fin)) return fin;
+    }
+    const servicioIdTurno = turno.servicio_id ?? turno.servicio?.id ?? -1;
+    const duracionMinutos =
+      Number(turno.servicio?.duracion_minutos) ||
+      mapaDuraciones[servicioIdTurno] ||
+      0;
+    return inicioMs + duracionMinutos * 60_000;
+  };
+
+  const resolverEstadoTurno = (turno: TurnoAPI, finMs: number, ahoraMs: number) => {
+    const estadoNormalizado = String(turno.estado ?? "").trim().toLowerCase();
+    if (["reservado", "confirmado", "pendiente"].includes(estadoNormalizado) && ahoraMs >= finMs) {
+      return "Completado";
+    }
+    return {
+      reservado: "Reservado",
+      confirmado: "Confirmado",
+      pendiente: "Pendiente",
+      completado: "Completado",
+      finalizado: "Finalizado",
+    }[estadoNormalizado] ?? turno.estado;
+  };
+
+  const convertirTurno = (turno: TurnoAPI, mapaDuraciones: Record<number, number>): AppointmentItem => {
     const fecha = new Date(turno.fecha_hora_inicio);
-    if (Number.isNaN(fecha.getTime())) throw new Error("Un turno tiene una fecha inválida.");
+    const inicioMs = fecha.getTime();
+    if (Number.isNaN(inicioMs)) throw new Error("Un turno tiene una fecha inválida.");
+    const ahoraMs = Date.now();
+    const finMs = obtenerFinTurnoMs(turno, inicioMs, mapaDuraciones);
     const partes = new Intl.DateTimeFormat("en-CA", {
       timeZone: ZONA_ARGENTINA,
       year: "numeric", month: "2-digit", day: "2-digit",
@@ -447,6 +481,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     }).formatToParts(fecha);
     const parte = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
     const nombre = turno.cliente?.nombre ?? "Cliente sin datos";
+    const status = resolverEstadoTurno(turno, finMs, ahoraMs);
     return {
       id: turno.id,
       date: `${parte("year")}-${parte("month")}-${parte("day")}`,
@@ -454,8 +489,9 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
       client: nombre,
       service: turno.servicio?.nombre ?? "—",
       pro: [turno.profesional?.nombre, turno.profesional?.apellido].filter(Boolean).join(" ") || "—",
-      status: turno.estado,
+      status,
       initials: getInitials(nombre),
+      canCancel: inicioMs > ahoraMs && status.toLowerCase() !== "completado",
     };
   };
 
@@ -467,7 +503,7 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     const version = ++versionTurnos.current;
     const respuesta = await apiRequest<RespuestaTurnos>("/turnos", { method: "GET", token: tokenAdminCentro });
     const lista = normalizarTurnos(respuesta);
-    const visibles = lista.filter(esTurnoActivo).map(convertirTurno);
+    const visibles = lista.filter(esTurnoActivo).map((turno) => convertirTurno(turno, duracionesRef.current));
     if (version !== versionTurnos.current) return;
     setTurnosOriginales(lista);
     setAppointments(visibles);
@@ -531,6 +567,9 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
           id: item.id, name: [item.nombre, item.apellido].filter(Boolean).join(" "),
         })));
         setPreciosPorServicio(Object.fromEntries(servicios.map((item) => [item.id, Number(item.precio) || 0])));
+        const mapaDuraciones = Object.fromEntries(servicios.map((item) => [item.id, Number(item.duracion_minutos) || 0]));
+        duracionesRef.current = mapaDuraciones;
+        setDuracionesPorServicio(mapaDuraciones);
       } catch (error) {
         // La carga inicial muestra errores; un fallo temporal de polling conserva los datos anteriores.
         console.error("No se pudieron actualizar las estadísticas del centro:", error);
@@ -548,9 +587,21 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
     };
   }, [tokenAdminCentro]);
 
-  // El cambio de día en Argentina se refleja sin necesidad de recargar la página.
+  // Recalcula estados por hora y cambio de día sin esperar a una nueva petición.
   useEffect(() => {
-    const intervalo = window.setInterval(() => setTodayISO(getTodayISO()), 30000);
+    if (turnosOriginales.length === 0) return;
+    setAppointments(
+      turnosOriginales
+        .filter(esTurnoActivo)
+        .map((turno) => convertirTurno(turno, duracionesPorServicio))
+    );
+  }, [turnosOriginales, duracionesPorServicio]);
+
+  useEffect(() => {
+    const intervalo = window.setInterval(() => {
+      setTodayISO(getTodayISO());
+      setTurnosOriginales((actuales) => (actuales.length > 0 ? [...actuales] : actuales));
+    }, 30000);
     return () => window.clearInterval(intervalo);
   }, []);
 
@@ -1055,12 +1106,14 @@ export const OwnerDashboardPage = ({ onLogout }: OwnerDashboardViewProps) => {
                                 >
                                   Editar
                                 </button>
-                                <button
-                                  className="table-btn danger"
-                                  onClick={() => void handleDeleteAppointment(item.id)}
-                                >
-                                  Cancelar
-                                </button>
+                                {item.canCancel && (
+                                  <button
+                                    className="table-btn danger"
+                                    onClick={() => void handleDeleteAppointment(item.id)}
+                                  >
+                                    Cancelar
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>

@@ -51,10 +51,30 @@ const fechaHoraArgentina = (iso: string) => new Intl.DateTimeFormat("es-AR", {
   timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric",
   month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 }).format(new Date(iso));
-const estadoTurno = (estado: string) => ({
-  reservado: "Reservado", confirmado: "Confirmado", cancelado: "Cancelado",
-  completado: "Completado", finalizado: "Finalizado",
-}[estado.toLowerCase()] ?? estado);
+
+const obtenerFinTurnoClienteMs = (turno: TurnoCliente) => {
+  if (turno.fecha_hora_fin) {
+    const fin = new Date(turno.fecha_hora_fin).getTime();
+    if (!Number.isNaN(fin)) return fin;
+  }
+  const inicio = new Date(turno.fecha_hora_inicio).getTime();
+  const duracion = Number(turno.servicio?.duracion_minutos) || 0;
+  return inicio + duracion * 60_000;
+};
+
+const estadoTurnoVisible = (turno: TurnoCliente) => {
+  const estadoNormalizado = turno.estado.trim().toLowerCase();
+  if (["reservado", "confirmado", "pendiente"].includes(estadoNormalizado) && Date.now() >= obtenerFinTurnoClienteMs(turno)) {
+    return "Completado";
+  }
+  return {
+    reservado: "Reservado",
+    confirmado: "Confirmado",
+    cancelado: "Cancelado",
+    completado: "Completado",
+    finalizado: "Finalizado",
+  }[estadoNormalizado] ?? turno.estado;
+};
 
 type ReservaConfirmada = {
   centro: string;
@@ -213,8 +233,6 @@ export const ClientBookingPage = () => {
     try {
       await apiRequest("/turnos", { method: "POST", token, body: JSON.stringify(seleccion) });
       reservaPendiente.current = null;
-      // Guardamos una foto de los datos confirmados: el modal no cambia
-      // aunque el usuario seleccione otro servicio o fecha después.
       const servicioReservado = servicios.find((s) => s.id === seleccion.servicio_id);
       const profesionalReservado = profesionales.find((p) => p.id === seleccion.profesional_id);
       setReservaConfirmada({
@@ -227,7 +245,6 @@ export const ClientBookingPage = () => {
         direccion: centro?.direccion,
       });
       setConfirmado(true);
-      // Se conserva la foto del turno para el modal y se limpia la selección.
       reiniciarSeleccion();
     } catch (e) {
       setError(errorMensaje(e));
@@ -259,7 +276,6 @@ export const ClientBookingPage = () => {
     } else if (pendiente) {
       setError("La sesión no se guardó correctamente. Volvé a iniciar sesión.");
     } else {
-      // Inicio de sesión desde la cabecera: mostrar el formulario desde cero.
       reiniciarSeleccion();
     }
   };
@@ -466,37 +482,40 @@ export const ClientBookingPage = () => {
             <p style={{ padding: "22px 12px", textAlign: "center", color: "var(--muted)" }}>Todavía no tenés turnos registrados en este centro.</p>}
           {!cargandoMisTurnos && !errorMisTurnos && (
             <div style={{ display: "grid", gap: 12 }}>
-              {misTurnos.map((turno) => (
-                <article key={turno.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 18, background: "var(--paper)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10 }}>
-                    <strong style={{ color: "var(--ink)" }}>{turno.servicio?.nombre || "Servicio"}</strong>
-                    <span style={{ borderRadius: 20, padding: "5px 10px", background: "var(--coral-soft)", color: "var(--coral-dark)", fontSize: 12, fontWeight: 700 }}>
-                      {estadoTurno(turno.estado)}
-                    </span>
-                  </div>
-                  <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
-                    <strong>Profesional:</strong> {turno.profesional ? `${turno.profesional.nombre} ${turno.profesional.apellido}` : "No disponible"}
-                  </p>
-                  <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
-                    <strong>Fecha y hora:</strong> {fechaHoraArgentina(turno.fecha_hora_inicio)} hs
-                  </p>
-                  {turno.servicio?.duracion_minutos != null &&
-                    <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}><strong>Duración:</strong> {turno.servicio.duracion_minutos} min</p>}
-                  {turno.servicio?.precio != null &&
-                    <p style={{ fontSize: 14, color: "var(--ink)" }}><strong>Precio:</strong> {precioArgentina(turno.servicio.precio)}</p>}
-                  {turno.estado.toLowerCase() === "reservado" && new Date(turno.fecha_hora_inicio).getTime() > Date.now() && (
-                    <button
-                      type="button"
-                      className="table-btn danger"
-                      style={{ marginTop: 12 }}
-                      disabled={cancelandoTurnoId !== null}
-                      onClick={() => void cancelarTurno(turno)}
-                    >
-                      {cancelandoTurnoId === turno.id ? "Cancelando..." : "Cancelar turno"}
-                    </button>
-                  )}
-                </article>
-              ))}
+              {misTurnos.map((turno) => {
+                const estadoMostrado = estadoTurnoVisible(turno);
+                return (
+                  <article key={turno.id} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 18, background: "var(--paper)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10 }}>
+                      <strong style={{ color: "var(--ink)" }}>{turno.servicio?.nombre || "Servicio"}</strong>
+                      <span style={{ borderRadius: 20, padding: "5px 10px", background: "var(--coral-soft)", color: "var(--coral-dark)", fontSize: 12, fontWeight: 700 }}>
+                        {estadoMostrado}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
+                      <strong>Profesional:</strong> {turno.profesional ? `${turno.profesional.nombre} ${turno.profesional.apellido}` : "No disponible"}
+                    </p>
+                    <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}>
+                      <strong>Fecha y hora:</strong> {fechaHoraArgentina(turno.fecha_hora_inicio)} hs
+                    </p>
+                    {turno.servicio?.duracion_minutos != null &&
+                      <p style={{ fontSize: 14, color: "var(--ink)", marginBottom: 6 }}><strong>Duración:</strong> {turno.servicio.duracion_minutos} min</p>}
+                    {turno.servicio?.precio != null &&
+                      <p style={{ fontSize: 14, color: "var(--ink)" }}><strong>Precio:</strong> {precioArgentina(turno.servicio.precio)}</p>}
+                    {turno.estado.toLowerCase() === "reservado" && estadoMostrado !== "Completado" && new Date(turno.fecha_hora_inicio).getTime() > Date.now() && (
+                      <button
+                        type="button"
+                        className="table-btn danger"
+                        style={{ marginTop: 12 }}
+                        disabled={cancelandoTurnoId !== null}
+                        onClick={() => void cancelarTurno(turno)}
+                      >
+                        {cancelandoTurnoId === turno.id ? "Cancelando..." : "Cancelar turno"}
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, flexWrap: "wrap", marginTop: 20 }}>

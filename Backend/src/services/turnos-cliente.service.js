@@ -11,6 +11,7 @@ import { obtenerHorariosDisponiblesParaTurno } from './turno-disponibilidad.serv
 import { enviarCorreo } from './email.service.js';
 import { enviarCorreoConCalendarioLocal } from './calendario.service.js';
 import { cancelacionTurnoTemplate } from '../templates/emails/cancelacionTurno.js';
+import { completarTurnosVencidos } from './turno-completado.service.js';
 
 const notificarCancelacion = async (turno) => {
     try {
@@ -67,8 +68,10 @@ const notificarCancelacion = async (turno) => {
     }
 };
 
-export const listarTurnosDeCliente = async (centroId, clienteId) =>
-    await TurnoRepository.obtenerTodosPorCliente(centroId, clienteId);
+export const listarTurnosDeCliente = async (centroId, clienteId) => {
+    await completarTurnosVencidos(centroId);
+    return await TurnoRepository.obtenerTodosPorCliente(centroId, clienteId);
+};
 
 export const cancelarTurnoDeCliente = async (centroId, clienteId, turnoId) => {
     const resultado = await sequelize.transaction(async (transaction) => {
